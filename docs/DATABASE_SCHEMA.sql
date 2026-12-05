@@ -13,7 +13,16 @@ create extension if not exists "pgcrypto";
 -- ============================================================================
 
 do $$ begin
-  create type public.user_role as enum ('customer', 'cashier', 'kitchen', 'admin');
+  create type public.user_role as enum (
+    'customer', 'cashier', 'waiter', 'kitchen', 'courier', 'admin'
+  );
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter type public.user_role add value if not exists 'waiter';
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter type public.user_role add value if not exists 'courier';
 exception when duplicate_object then null; end $$;
 
 do $$ begin
@@ -35,7 +44,10 @@ do $$ begin
   );
 exception when duplicate_object then null; end $$;
 
--- Bases ya creadas: agrega el canal "enfrente" sin recrear el tipo.
+-- Bases ya creadas: agrega los canales nuevos sin recrear el tipo.
+do $$ begin
+  alter type public.order_channel add value if not exists 'local';
+exception when duplicate_object then null; end $$;
 do $$ begin
   alter type public.order_channel add value if not exists 'front_delivery';
 exception when duplicate_object then null; end $$;
@@ -191,6 +203,11 @@ create table if not exists public.orders (
   updated_at          timestamptz not null default now()
 );
 
+-- Compatibilidad con bases creadas antes de cobertura por zonas.
+alter table public.orders add column if not exists delivery_neighborhood text;
+alter table public.orders add column if not exists delivery_zone_id uuid;
+alter table public.orders add column if not exists delivery_zone_name text;
+
 create index if not exists orders_status_idx on public.orders (status, created_at);
 create index if not exists orders_customer_idx on public.orders (customer_id);
 create index if not exists orders_session_idx on public.orders (session_token);
@@ -328,7 +345,10 @@ create or replace function public.is_staff()
 returns boolean
 language sql stable security definer set search_path = public, pg_temp
 as $$
-  select coalesce(public.current_role() in ('cashier', 'kitchen', 'admin'), false);
+  select coalesce(
+    public.current_role()::text in ('cashier', 'waiter', 'kitchen', 'courier', 'admin'),
+    false
+  );
 $$;
 
 create or replace function public.is_admin()
@@ -466,8 +486,7 @@ declare
   v_fee     numeric(12, 2);
 begin
   if new.code is null or new.code = '' then
-    new.code := 'ENT-' || to_char(now() at time zone 'America/Bogota', 'YYMMDD')
-                || '-' || lpad(nextval('public.order_code_seq')::text, 4, '0');
+    new.code := lpad(nextval('public.order_code_seq')::text, 2, '0');
   end if;
 
   -- Los pedidos de reparto SIEMPRE se resuelven por cobertura.
@@ -781,7 +800,7 @@ begin
   new.digital_income := v_digital;
   new.expenses_total := v_expenses;
   new.expected_cash := new.opening_cash + v_cash - v_expenses;
-  new.net_profit := v_cash + v_digital - v_expenses;
+  new.net_profit := round((v_cash + v_digital) * 0.5 - v_expenses, 2);
 
   if new.closed_at is not null then
     new.difference := coalesce(new.closing_cash, 0) - new.expected_cash;
@@ -1107,11 +1126,11 @@ update public.app_settings
  where key = 'delivery_fee';
 
 insert into public.delivery_zones (id, name, aliases, center_lat, center_lng, radius_m, handling, is_active) values
-  ('e0000000-0000-0000-0000-000000000005', 'Condominios del Ensueño 1', array['Condominios del Ensueño 1', 'Condominios Ensueño 1', 'Conjunto Ensueño 1', 'Enfrente'], 4.6157, -74.1903, 180, 'front', true),
-  ('e0000000-0000-0000-0000-000000000001', 'El Ensueño',       array['El Ensueño', 'Ensueño', 'Barrio El Ensueño'], 4.6155, -74.1900, 1200, 'own', true),
-  ('e0000000-0000-0000-0000-000000000002', 'Casa Grande',      array['Casa Grande', 'Casagrande'],                  4.6200, -74.1850, 1200, 'own', true),
-  ('e0000000-0000-0000-0000-000000000003', 'María Elena',      array['María Elena', 'Maria Elena'],                 4.6100, -74.1800, 1200, 'own', true),
-  ('e0000000-0000-0000-0000-000000000004', 'Conjunto Amarillo',array['Conjunto Amarillo', 'Amarillo'],              4.6250, -74.1950, 1000, 'own', true)
+  ('e0000000-0000-0000-0000-000000000005', 'Condominios del Ensueño 1', array['Condominios del Ensueño 1', 'Condominios del Ensueño I', 'Condominios Ensueño 1', 'Condominios del Ensueño', 'Conjunto Ensueño 1', 'Enfrente'], 4.5839, -74.1614, 250, 'front', true),
+  ('e0000000-0000-0000-0000-000000000001', 'El Ensueño',       array['El Ensueño', 'Ensueño', 'Barrio El Ensueño'], 4.5838, -74.1575, 1500, 'own', true),
+  ('e0000000-0000-0000-0000-000000000002', 'Casa Grande',      array['Casa Grande', 'Casagrande'],                  4.5823, -74.1603, 1200, 'own', true),
+  ('e0000000-0000-0000-0000-000000000003', 'María Elena',      array['María Elena', 'Maria Elena'],                 4.5845, -74.1570, 1200, 'own', true),
+  ('e0000000-0000-0000-0000-000000000004', 'Conjunto Amarillo',array['Conjunto Amarillo', 'Amarillo'],              4.5850, -74.1590, 1000, 'own', true)
 on conflict (id) do nothing;
 
 insert into public.promotions (id, title, description, price, emoji, image_url, badge, cta_label, only_at_store, sort_order) values
@@ -1157,14 +1176,14 @@ insert into public.products (id, name, slug, description, category, price, image
   ('b0000000-0000-0000-0000-000000000004', 'Elote de Mango', 'elote-mango',      'Elote asado con frutiño de mango, salsa de la casa y leche condensada.', 'elotes', 12000, '/assets/elote-mango.jpg', 8, false),
   ('b0000000-0000-0000-0000-000000000005', 'Hamburguesa Clásica',  'hamburguesa-clasica','Pan, carne tipo smash 1/4 de libra, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 13000, '/assets/hamburguesa-clasica.jpg', 10, true),
   ('b0000000-0000-0000-0000-000000000006', 'Hamburguesa Crunch',   'hamburguesa-crunch','Pan, carne tipo smash 1/4 de libra, tocineta crocante, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 15000, '/assets/hamburguesa-crunch.jpg?v=2', 10, true),
-  ('b0000000-0000-0000-0000-000000000007', 'Jalapeño Crunch',      'jalapeno-crunch',  'Pan, carne tipo smash 1/4 de libra, tocineta crocante, jalapeños, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 16000, '/assets/jalapeno-crunch.jpg?v=2', 10, false),
+  ('b0000000-0000-0000-0000-000000000007', 'Jalapeño Crunch',      'jalapeno-crunch',  'Pan, carne tipo smash 1/4 de libra, tocineta crocante, jalapeños, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 17000, '/assets/jalapeno-crunch.jpg?v=2', 10, false),
   ('b0000000-0000-0000-0000-000000000008', 'Hamburguesa Criolla',  'hamburguesa-criolla','Pan, carne tipo smash 1/4 de libra, huevo frito, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 15000, '/assets/hamburguesa-criolla.jpg?v=2', 10, false),
   ('b0000000-0000-0000-0000-000000000009', 'Espiropapa', 'espiropapa', 'Espiral de papa crocante con salsa.', 'espiropapas', 4000, '/assets/espiropapas.jpg', 7, false),
   ('b0000000-0000-0000-0000-000000000010', 'Arepa de Queso',       'arepa-queso',      'Arepa asada rellena de queso fundido.', 'arepas', 6000, '/assets/arepa-queso.jpg?v=1', 6, false),
   ('b0000000-0000-0000-0000-000000000011', 'Arepa de Pollo',       'arepa-pollo',      'Arepa rellena de pollo y queso.', 'arepas', 10000, '/assets/arepa-pollo.jpg?v=1', 7, false),
   ('b0000000-0000-0000-0000-000000000012', 'Arepa Mixta',          'arepa-mixta',      'Arepa rellena de pollo, carne y queso.', 'arepas', 11000, '/assets/arepa-mixta.jpg?v=1', 8, false),
   ('b0000000-0000-0000-0000-000000000013', 'Arepa de Carne',       'arepa-carne',      'Arepa rellena de carne artesanal y queso.', 'arepas', 12000, '/assets/arepa-carne.jpg?v=2', 8, false),
-  ('b0000000-0000-0000-0000-000000000014', 'Bebida personal',      'bebida-personal',  'Gaseosa o agua personal.', 'bebidas', 4000, '/assets/bebida-personal.jpg', 1, false)
+  ('b0000000-0000-0000-0000-000000000014', 'Bebida personal',      'bebida-personal',  'Gaseosa o agua personal.', 'bebidas', 2000, '/assets/bebida-personal.jpg', 1, false)
 on conflict (id) do nothing;
 
 insert into public.recipes_bom (product_id, ingredient_id, qty) values
@@ -1244,6 +1263,25 @@ insert into public.recipes_bom (product_id, ingredient_id, qty) values
   -- Bebida
   ('b0000000-0000-0000-0000-000000000014', 'a0000000-0000-0000-0000-000000000010', 1)
 on conflict (product_id, ingredient_id) do nothing;
+
+-- ============================================================================
+--  9. PRIVILEGIOS (RLS sigue filtrando por filas)
+-- ============================================================================
+-- Proyectos Supabase con "expose new tables" desactivado no otorgan estos
+-- permisos automaticamente; sin ellos la API responde 42501 permission denied.
+
+grant usage on schema public to anon, authenticated;
+
+-- Catalogo publico (la RLS limita a productos disponibles, etc.)
+grant select on public.products, public.promotions, public.delivery_zones,
+  public.app_settings to anon;
+
+-- Usuarios autenticados (incluye sesiones anonimas de clientes y staff).
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+grant execute on all functions in schema public to anon, authenticated, service_role;
+
+grant all on all tables in schema public to service_role;
 
 -- ============================================================================
 --  FIN DEL ESQUEMA

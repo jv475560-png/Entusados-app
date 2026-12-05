@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Order, OrderStatus } from '@/shared/types'
+import type { Order, OrderStatus, PaymentStatus } from '@/shared/types'
 import { isSupabaseEnabled, supabase } from '@/shared/services/supabase'
 import { useDemoStore } from '@/shared/services/demo/demoStore'
 
@@ -76,12 +76,37 @@ export function useOrders() {
     [load],
   )
 
+  const updatePaymentStatus = useCallback(
+    async (orderId: string, paymentStatus: PaymentStatus) => {
+      if (!isSupabaseEnabled || !supabase) {
+        useDemoStore.getState().setOrderPaymentStatus(orderId, paymentStatus)
+        return
+      }
+
+      const { error: err } = await supabase
+        .from('orders')
+        .update({ payment_status: paymentStatus })
+        .eq('id', orderId)
+      if (err) setError(err.message)
+      else await load()
+    },
+    [load],
+  )
+
   const activeOrders = useMemo(
     () => orders.filter((order) => order.status !== 'delivered' && order.status !== 'cancelled'),
     [orders],
   )
 
-  return { orders, activeOrders, loading, error, updateStatus, refresh: load }
+  return {
+    orders,
+    activeOrders,
+    loading,
+    error,
+    updateStatus,
+    updatePaymentStatus,
+    refresh: load,
+  }
 }
 
 export function useOrder(orderId: string | undefined) {

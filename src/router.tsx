@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes, Link } from 'react-router-dom'
 import { ClientLayout } from './shared/layouts/ClientLayout'
 import { AdminLayout } from './shared/layouts/AdminLayout'
-import { StaffShell } from './shared/layouts/StaffShell'
+import { CourierShell } from './shared/layouts/CourierShell'
 import { AdminGuard } from './shared/layouts/AdminGuard'
 import { AdminLoginPage } from './apps/admin/AdminLoginPage'
 import { MenuPage } from './apps/client/pages/MenuPage'
@@ -10,7 +10,9 @@ import { CheckoutPage } from './apps/client/pages/CheckoutPage'
 import { TrackingPage } from './apps/client/pages/TrackingPage'
 import { OrderSuccessPage } from './apps/client/pages/OrderSuccessPage'
 import { PosPage } from './apps/pos/PosPage'
+import { WaiterPage } from './apps/waiter/WaiterPage'
 import { KdsPage } from './apps/kds/KdsPage'
+import { CourierPage } from './apps/courier/CourierPage'
 import { DashboardPage } from './apps/admin/pages/DashboardPage'
 import { InventoryPage } from './apps/admin/pages/InventoryPage'
 import { SuppliersPage } from './apps/admin/pages/SuppliersPage'
@@ -69,7 +71,7 @@ export function AppRouter() {
           path="/admin/pos"
           element={
             <AdminGuard allow={['cashier', 'admin']}>
-              <StaffShell dark />
+              <AdminLayout />
             </AdminGuard>
           }
         >
@@ -77,14 +79,47 @@ export function AppRouter() {
         </Route>
 
         <Route
+          path="/admin/mesa"
+          element={
+            <AdminGuard allow={['waiter', 'admin']}>
+              <AdminLayout />
+            </AdminGuard>
+          }
+        >
+          <Route index element={<WaiterPage />} />
+        </Route>
+
+        <Route
           path="/admin/kds"
           element={
             <AdminGuard allow={['kitchen', 'admin']}>
-              <StaffShell dark />
+              <AdminLayout />
             </AdminGuard>
           }
         >
           <Route index element={<KdsPage />} />
+        </Route>
+
+        <Route
+          path="/admin/domiciliario"
+          element={
+            <AdminGuard allow={['courier']}>
+              <CourierShell />
+            </AdminGuard>
+          }
+        >
+          <Route index element={<CourierPage />} />
+        </Route>
+
+        <Route
+          path="/domicilios"
+          element={
+            <AdminGuard allow={['courier']}>
+              <CourierShell />
+            </AdminGuard>
+          }
+        >
+          <Route index element={<CourierPage />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { CartItem, Product, Topping } from '@/shared/types'
 
-export type Fulfillment = 'delivery' | 'local'
+export type Fulfillment = 'delivery' | 'pickup'
 
 interface CartState {
   items: CartItem[]
@@ -79,7 +79,7 @@ export const useCartStore = create<CartState>()(
       setOrderNotes: (orderNotes) => set({ orderNotes }),
       clear: () => set({ items: [], orderNotes: '' }),
     }),
-    { name: 'entusados-cart-v2' },
+    { name: 'entusados-cart-v3' },
   ),
 )
 

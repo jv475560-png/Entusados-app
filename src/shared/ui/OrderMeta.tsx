@@ -15,7 +15,7 @@ export const STATUS_META: Record<
 export const CHANNEL_META: Record<OrderChannel, { label: string; short: string }> = {
   local: { label: 'Estoy Entusado', short: 'Entusado' },
   dine_in: { label: 'Mesa / local', short: 'Mesa' },
-  pickup: { label: 'Recoge en tienda', short: 'Pickup' },
+  pickup: { label: 'Recogida', short: 'Para llevar' },
   own_delivery: { label: 'Domiciliario ENTUSADOS', short: 'Propio' },
   front_delivery: { label: 'Enfrente · entrega directa', short: 'Enfrente' },
   rappi: { label: 'Rappi', short: 'Rappi' },

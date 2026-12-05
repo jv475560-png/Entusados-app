@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react'
-import { ChefHat, CheckCheck, Clock3, Flame, PackageCheck, Timer } from 'lucide-react'
+import {
+  ChefHat,
+  CheckCheck,
+  Clock3,
+  Flame,
+  PackageCheck,
+  Timer,
+  Wallet,
+} from 'lucide-react'
 import { useOrders } from '@/modules/ordering/hooks/useOrders'
 import { formatCOP, minutesSince } from '@/shared/lib/format'
 import type { Order, OrderStatus } from '@/shared/types'
 import { Button } from '@/shared/ui/Button'
-import { ChannelBadge, PaymentStatusBadge } from '@/shared/ui/OrderMeta'
+import { ChannelBadge, PAYMENT_META, PaymentStatusBadge } from '@/shared/ui/OrderMeta'
+import { Badge } from '@/shared/ui/Badge'
 import { cn } from '@/shared/lib/format'
 
 function timerTone(minutes: number): { tone: 'green' | 'amber' | 'red'; classes: string; label: string } {
@@ -21,17 +30,24 @@ function OrderCard({
   order,
   now,
   onAdvance,
+  onConfirmPayment,
   onCancel,
 }: {
   order: Order
   now: number
   onAdvance: () => void
+  onConfirmPayment: () => void
   onCancel: () => void
 }) {
   const minutes = Math.max(0, Math.floor((now - new Date(order.created_at).getTime()) / 60000))
   const tone = timerTone(minutes)
+  const needsPayment = order.payment_status !== 'confirmed' && order.channel !== 'dine_in'
   const nextLabel =
-    order.status === 'pending' ? 'Aceptar' : order.status === 'preparing' ? 'Marcar listo' : 'Entregar'
+    order.status === 'pending'
+      ? 'Confirmar y preparar'
+      : order.status === 'preparing'
+        ? 'Marcar listo'
+        : 'Entregar'
   const Icon = order.status === 'pending' ? ChefHat : order.status === 'preparing' ? Flame : PackageCheck
 
   return (
@@ -44,7 +60,14 @@ function OrderCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-extrabold tracking-wide text-brand-300">{order.code}</p>
+          <p className="flex items-center gap-1.5 text-sm font-extrabold tracking-wide text-brand-300">
+            {order.code}
+            {order.channel === 'dine_in' && (
+              <span className="rounded bg-brand-500 px-1.5 py-0.5 text-[9px] font-bold text-ink-950">
+                MESA
+              </span>
+            )}
+          </p>
           <p className="text-[11px] text-white/50">
             {order.customer_name} · {minutes} min
           </p>
@@ -66,7 +89,14 @@ function OrderCard({
 
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <ChannelBadge channel={order.channel} />
-        <PaymentStatusBadge status={order.payment_status} />
+        {order.channel === 'dine_in' && order.payment_status === 'pending' ? (
+          <Badge variant="outline">Pago al final</Badge>
+        ) : (
+          <PaymentStatusBadge status={order.payment_status} />
+        )}
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/60">
+          {PAYMENT_META[order.payment_method]}
+        </span>
         <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/60">
           {formatCOP(order.total)}
         </span>
@@ -104,10 +134,17 @@ function OrderCard({
       )}
 
       <div className="mt-2.5 flex gap-1.5">
-        <Button size="sm" className="flex-1" onClick={onAdvance}>
-          <Icon className="h-3.5 w-3.5" />
-          {nextLabel}
-        </Button>
+        {needsPayment ? (
+          <Button size="sm" variant="success" className="flex-1" onClick={onConfirmPayment}>
+            <Wallet className="h-3.5 w-3.5" />
+            Confirmar pago
+          </Button>
+        ) : (
+          <Button size="sm" className="flex-1" onClick={onAdvance}>
+            <Icon className="h-3.5 w-3.5" />
+            {nextLabel}
+          </Button>
+        )}
         {order.status === 'pending' && (
           <Button size="sm" variant="danger" onClick={onCancel} aria-label="Cancelar pedido">
             Cancelar
@@ -125,6 +162,7 @@ function Column({
   now,
   accent,
   onAdvance,
+  onConfirmPayment,
   onCancel,
   emptyText,
 }: {
@@ -134,6 +172,7 @@ function Column({
   now: number
   accent: string
   onAdvance: (order: Order) => void
+  onConfirmPayment: (order: Order) => void
   onCancel: (order: Order) => void
   emptyText: string
 }) {
@@ -160,6 +199,7 @@ function Column({
             order={order}
             now={now}
             onAdvance={() => onAdvance(order)}
+            onConfirmPayment={() => onConfirmPayment(order)}
             onCancel={() => onCancel(order)}
           />
         ))}
@@ -169,7 +209,7 @@ function Column({
 }
 
 export function KdsPage() {
-  const { activeOrders, updateStatus, loading } = useOrders()
+  const { activeOrders, updateStatus, updatePaymentStatus, loading } = useOrders()
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -177,18 +217,26 @@ export function KdsPage() {
     return () => window.clearInterval(interval)
   }, [])
 
-  const pending = activeOrders
+  // Cocina: todos los pedidos activos. Los pendientes de pago se confirman
+  // aquí mismo antes de prepararlos; las mesas pagan al final.
+  const kitchenOrders = activeOrders
+
+  const pending = kitchenOrders
     .filter((order) => order.status === 'pending')
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-  const preparing = activeOrders
+  const preparing = kitchenOrders
     .filter((order) => order.status === 'preparing')
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-  const ready = activeOrders
+  const ready = kitchenOrders
     .filter((order) => order.status === 'ready')
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
 
   const advance = (order: Order, status: OrderStatus) => {
     void updateStatus(order.id, status)
+  }
+
+  const confirmPayment = (order: Order) => {
+    void updatePaymentStatus(order.id, 'confirmed')
   }
 
   const nextStatus = (status: OrderStatus): OrderStatus => {
@@ -197,14 +245,14 @@ export function KdsPage() {
     return 'delivered'
   }
 
-  const oldest = [...activeOrders].sort(
+  const oldest = [...kitchenOrders].sort(
     (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
   )[0]
   const avgMinutes =
-    activeOrders.length > 0
+    kitchenOrders.length > 0
       ? Math.round(
-          activeOrders.reduce((sum, order) => sum + minutesSince(order.created_at), 0) /
-            activeOrders.length,
+          kitchenOrders.reduce((sum, order) => sum + minutesSince(order.created_at), 0) /
+            kitchenOrders.length,
         )
       : 0
 
@@ -224,7 +272,7 @@ export function KdsPage() {
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
             <CheckCheck className="h-3.5 w-3.5 text-emerald-400" />
-            {activeOrders.length} activos
+            {kitchenOrders.length} activos
           </span>
           {oldest && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
@@ -236,7 +284,9 @@ export function KdsPage() {
       </div>
 
       <p className="text-[11px] text-white/35">
-        Semáforo: verde &lt; 10 min · amarillo 10–20 min · rojo &gt; 20 min
+        Llegan todos los pedidos activos: confirma el pago de domicilios y para llevar antes de
+        preparar; las mesas pagan al final · semáforo: verde &lt; 10 min · amarillo 10–20 min ·
+        rojo &gt; 20 min
       </p>
 
       {loading ? (
@@ -244,12 +294,13 @@ export function KdsPage() {
       ) : (
         <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-3">
           <Column
-            title="Pendientes"
+            title="Por confirmar"
             icon={ChefHat}
             orders={pending}
             now={now}
             accent="bg-amber-400/15 text-amber-300"
             onAdvance={(order) => advance(order, nextStatus(order.status))}
+            onConfirmPayment={confirmPayment}
             onCancel={(order) => advance(order, 'cancelled')}
             emptyText="Sin comandas nuevas"
           />
@@ -260,6 +311,7 @@ export function KdsPage() {
             now={now}
             accent="bg-sky-400/15 text-sky-300"
             onAdvance={(order) => advance(order, nextStatus(order.status))}
+            onConfirmPayment={confirmPayment}
             onCancel={(order) => advance(order, 'cancelled')}
             emptyText="Nada en el fuego"
           />
@@ -270,6 +322,7 @@ export function KdsPage() {
             now={now}
             accent="bg-emerald-400/15 text-emerald-300"
             onAdvance={(order) => advance(order, nextStatus(order.status))}
+            onConfirmPayment={confirmPayment}
             onCancel={(order) => advance(order, 'cancelled')}
             emptyText="Sin pedidos por entregar"
           />

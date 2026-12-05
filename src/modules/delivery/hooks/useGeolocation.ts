@@ -4,6 +4,7 @@ import { reverseGeocode } from '@/shared/lib/geocoding'
 
 interface UseGeolocationOptions {
   auto?: boolean
+  watch?: boolean
 }
 
 const ERROR_MESSAGES: Record<number, string> = {
@@ -12,7 +13,7 @@ const ERROR_MESSAGES: Record<number, string> = {
   3: 'La ubicación tardó demasiado. Intenta de nuevo.',
 }
 
-export function useGeolocation({ auto = true }: UseGeolocationOptions = {}) {
+export function useGeolocation({ auto = true, watch = false }: UseGeolocationOptions = {}) {
   const [position, setPosition] = useState<GeoPosition | null>(null)
   const [address, setAddress] = useState<ReverseGeocodeResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -108,6 +109,34 @@ export function useGeolocation({ auto = true }: UseGeolocationOptions = {}) {
       void detect()
     }
   }, [auto, detect])
+
+  useEffect(() => {
+    if (!watch || !('geolocation' in navigator)) return
+
+    const watchId = navigator.geolocation.watchPosition(
+      (geo) => {
+        if (!mountedRef.current) return
+        setPosition({
+          lat: geo.coords.latitude,
+          lng: geo.coords.longitude,
+          accuracy: geo.coords.accuracy,
+          timestamp: geo.timestamp,
+        })
+      },
+      (err) => {
+        if (mountedRef.current) {
+          setError(ERROR_MESSAGES[err.code] ?? 'No pudimos seguir tu ubicación.')
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 3000,
+        timeout: 20000,
+      },
+    )
+
+    return () => navigator.geolocation.clearWatch(watchId)
+  }, [watch])
 
   const clear = useCallback(() => {
     setPosition(null)

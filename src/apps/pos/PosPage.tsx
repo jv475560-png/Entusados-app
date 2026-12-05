@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Banknote,
   CheckCircle2,
-  ClipboardCheck,
   CreditCard,
   Minus,
   Plus,
@@ -19,8 +18,7 @@ import { useCreateOrder } from '@/modules/ordering/hooks/useCreateOrder'
 import { usePosCart } from '@/modules/pos-terminal/hooks/usePosCart'
 import { ProductTile } from '@/modules/pos-terminal/components/ProductTile'
 import { useOrders } from '@/modules/ordering/hooks/useOrders'
-import { useShiftChecklists } from '@/modules/shift-checklist/hooks/useShiftChecklists'
-import { OpeningChecklistModal } from '@/modules/shift-checklist/components/ChecklistModals'
+
 import { CATEGORY_LABELS } from '@/modules/ordering/toppings'
 import { useAuthStore } from '@/shared/services/auth'
 import { isSupabaseEnabled } from '@/shared/services/supabase'
@@ -51,9 +49,6 @@ export function PosPage() {
   const cart = usePosCart()
   const { createOrder, submitting, error } = useCreateOrder()
   const fullName = useAuthStore((state) => state.fullName)
-  const { shiftOpen, lastOpening } = useShiftChecklists()
-
-  const [openChecklist, setOpenChecklist] = useState(false)
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [channel, setChannel] = useState<'dine_in' | 'pickup'>('dine_in')
@@ -87,6 +82,7 @@ export function PosPage() {
       customerPhone: '',
       channel,
       paymentMethod,
+      paymentStatus: paymentMethod === 'cash' ? 'confirmed' : undefined,
       items: cart.lines.map((line) => ({
         product: line.product,
         quantity: line.quantity,
@@ -115,38 +111,6 @@ export function PosPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-3 py-4 lg:h-[calc(100dvh-3.5rem)] lg:flex-row lg:overflow-hidden">
       <section className="flex min-w-0 flex-1 flex-col gap-3">
-        {!shiftOpen && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-400/40 bg-accent-500/10 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <span className="rounded-xl bg-accent-500/20 p-2 text-accent-300">
-                <AlertTriangle className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-white">Turno no iniciado</p>
-                <p className="text-[11px] text-white/50">
-                  Completa el checklist de apertura para habilitar ventas en caja.
-                </p>
-              </div>
-            </div>
-            <Button
-              size="sm"
-              className="bg-accent-500 text-white hover:bg-accent-400"
-              onClick={() => setOpenChecklist(true)}
-            >
-              <ClipboardCheck className="h-4 w-4" />
-              Abrir turno
-            </Button>
-          </div>
-        )}
-
-        {shiftOpen && (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-300">
-            <CheckCircle2 className="h-4 w-4" />
-            Turno abierto
-            {lastOpening ? ` · ${lastOpening.user_name}` : ''} · checklist completo
-          </div>
-        )}
-
         {frontOrders.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3">
             <div className="flex items-center gap-3">
@@ -383,16 +347,14 @@ export function PosPage() {
           <Button
             size="lg"
             className="w-full bg-emerald-500 text-ink-950 hover:bg-emerald-400"
-            disabled={cart.lines.length === 0 || !shiftOpen}
+            disabled={cart.lines.length === 0}
             loading={submitting}
             onClick={() => void checkout()}
           >
             Cobrar y enviar a cocina
           </Button>
           <p className="text-center text-[10px] text-white/30">
-            {shiftOpen
-              ? `Cajero: ${fullName} · turno activo`
-              : 'Abre el turno con el checklist para cobrar'}
+            Cajero: {fullName}
           </p>
         </div>
       </aside>
@@ -433,11 +395,6 @@ export function PosPage() {
           </div>
         )}
       </Modal>
-
-      <OpeningChecklistModal
-        open={openChecklist}
-        onClose={() => setOpenChecklist(false)}
-      />
     </div>
   )
 }

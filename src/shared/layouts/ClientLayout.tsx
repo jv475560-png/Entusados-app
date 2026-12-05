@@ -20,7 +20,8 @@ function StoreOpenStatus() {
   }, [])
 
   const at = getBogotaTime(now)
-  const open = at.minutes >= 19 * 60 && at.minutes < 23 * 60
+  const closedWednesday = at.dayOfWeek === 3
+  const open = !closedWednesday && at.minutes >= 19 * 60 && at.minutes < 23 * 60
 
   return (
     <span
@@ -48,7 +49,7 @@ function StoreOpenStatus() {
         </span>
         {!open && (
           <span className="text-[9px] font-medium text-brand-200/70">
-            (abierto de 7 a 11pm)
+            {closedWednesday ? '(los miércoles)' : '(abierto de 7 a 11pm)'}
           </span>
         )}
       </span>
@@ -58,6 +59,7 @@ function StoreOpenStatus() {
 
 function ClientShell() {
   const items = useCartStore((state) => state.items)
+  const fulfillment = useCartStore((state) => state.fulfillment)
   const setFulfillment = useCartStore((state) => state.setFulfillment)
   const count = cartCount(items)
   const subtotal = cartSubtotal(items)
@@ -68,23 +70,30 @@ function ClientShell() {
     location.pathname.includes('/order/') ||
     location.pathname.includes('/success/')
 
-  // La tienda pública es exclusivamente para domicilio.
-  useEffect(() => {
-    setFulfillment('delivery')
-  }, [setFulfillment])
-
   return (
     <div className="theme-dark flex min-h-dvh flex-col bg-ink-950 text-white">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-ink-950/85 backdrop-blur-xl">
         <div className="mx-auto w-full max-w-5xl px-4">
           <div className="flex h-16 items-center justify-between gap-3">
-            <Link to="/" className="flex items-center gap-0">
-              <Logo className="h-10 w-auto" />
-              <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-300">
-                <Truck className="h-2.5 w-2.5" />
-                Domicilio
-              </span>
-            </Link>
+            <div className="flex items-center gap-0">
+              <Link to="/">
+                <Logo className="h-10 w-auto" />
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  setFulfillment(fulfillment === 'delivery' ? 'pickup' : 'delivery')
+                }
+                className="inline-flex items-center gap-0.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-300 transition hover:bg-emerald-500/25"
+              >
+                {fulfillment === 'delivery' ? (
+                  <Truck className="h-2.5 w-2.5" />
+                ) : (
+                  <Store className="h-2.5 w-2.5" />
+                )}
+                {fulfillment === 'delivery' ? 'Domicilio' : 'Recogida'}
+              </button>
+            </div>
 
             <div className="flex items-center gap-2">
               <StoreOpenStatus />

@@ -3,6 +3,7 @@ export interface CreateOrderPayload {
   customerPhone: string
   channel: CreateOrderChannel
   paymentMethod: import('@/shared/types').PaymentMethod
+  paymentStatus?: import('@/shared/types').PaymentStatus
   sessionToken?: string
   notes?: string
   deliveryAddress?: string

@@ -3,22 +3,19 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Calculator,
-  CheckCircle2,
-  ClipboardCheck,
   Lock,
-  Plus,
   ReceiptText,
   Wallet,
 } from 'lucide-react'
 import { useCashClosure } from '@/modules/accounting/hooks/useCashClosure'
 import { useOrders } from '@/modules/ordering/hooks/useOrders'
-import { useShiftChecklists } from '@/modules/shift-checklist/hooks/useShiftChecklists'
-import { ClosingChecklistModal } from '@/modules/shift-checklist/components/ChecklistModals'
+import { estimatedNetProfit } from '@/shared/lib/finance'
 import { formatCOP, formatDateTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Field, Input, Select } from '@/shared/ui/Input'
+import { Field, Input } from '@/shared/ui/Input'
 import { Badge } from '@/shared/ui/Badge'
 import { PageHeader, SectionCard, StatCard } from '../components/AdminUi'
+import { ExpenseBook } from '../components/ExpenseBook'
 
 export function CashClosurePage() {
   const {
@@ -30,20 +27,21 @@ export function CashClosurePage() {
     closeClosure,
   } = useCashClosure()
   const { orders } = useOrders()
-  const { closingComplete, lastClosing } = useShiftChecklists()
-
-  const [openClosingChecklist, setOpenClosingChecklist] = useState(false)
   const [openingCash, setOpeningCash] = useState('150000')
-  const [concept, setConcept] = useState('')
-  const [amount, setAmount] = useState('')
-  const [category, setCategory] = useState('operativo')
   const [closingCash, setClosingCash] = useState('')
   const [notes, setNotes] = useState('')
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const live = useMemo(() => {
     if (!activeClosure) {
-      return { cash: 0, digital: 0, expenses: 0, expected: 0, orderCount: 0 }
+      return {
+        cash: 0,
+        digital: 0,
+        expenses: 0,
+        expected: 0,
+        orderCount: 0,
+        profit: 0,
+      }
     }
     const since = new Date(activeClosure.opened_at).getTime()
     const inRange = orders.filter(
@@ -63,23 +61,11 @@ export function CashClosurePage() {
       expenses,
       expected: activeClosure.opening_cash + cash - expenses,
       orderCount: inRange.length,
+      profit: estimatedNetProfit(cash + digital, expenses),
     }
   }, [activeClosure, activeExpenses, orders])
 
   const difference = Number(closingCash || 0) - live.expected
-
-  const submitExpense = async () => {
-    if (!activeClosure) return
-    const value = Number(amount)
-    if (!concept.trim() || !Number.isFinite(value) || value <= 0) {
-      setFeedback('Describe el gasto y un monto válido.')
-      return
-    }
-    await addExpense(activeClosure.id, concept.trim(), value, category)
-    setConcept('')
-    setAmount('')
-    setFeedback('Gasto registrado en el libro diario.')
-  }
 
   const submitClose = async () => {
     if (!activeClosure) return
@@ -159,44 +145,15 @@ export function CashClosurePage() {
                       Utilidad neta estimada
                     </p>
                     <p className="mt-1 text-2xl font-extrabold text-brand-300">
-                      {formatCOP(live.cash + live.digital - live.expenses)}
+                      {formatCOP(live.profit)}
                     </p>
                     <p className="mt-1 text-[11px] text-white/50">
-                      Efectivo + digital − gastos del turno
+                      50% de las ventas − gastos del turno
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-4 border-t border-dashed border-ink-200 pt-3">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-200 bg-ink-50 p-3">
-                    <div className="flex items-center gap-2">
-                      {closingComplete ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                      ) : (
-                        <ClipboardCheck className="h-5 w-5 text-brand-500" />
-                      )}
-                      <div>
-                        <p className="text-xs font-bold text-ink-800">
-                          Checklist de cierre{' '}
-                          {closingComplete ? 'completado' : 'pendiente'}
-                        </p>
-                        <p className="text-[11px] text-ink-400">
-                          {closingComplete
-                            ? `Registrado ${lastClosing ? formatDateTime(lastClosing.created_at) : ''} · ${lastClosing?.user_name ?? ''}`
-                            : 'Limpieza y apagado obligatorios antes del arqueo.'}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant={closingComplete ? 'outline' : 'secondary'}
-                      onClick={() => setOpenClosingChecklist(true)}
-                    >
-                      <ClipboardCheck className="h-3.5 w-3.5" />
-                      {closingComplete ? 'Ver checklist' : 'Completar checklist'}
-                    </Button>
-                  </div>
-
                   <p className="text-xs font-bold text-ink-800">Cerrar turno</p>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <Field label="Efectivo contado (COP)">
@@ -229,79 +186,29 @@ export function CashClosurePage() {
                           : '(faltante)'}
                     </p>
                   )}
-                  <Button
-                    className="mt-3"
-                    disabled={!closingComplete}
-                    onClick={() => void submitClose()}
-                  >
+                  <Button className="mt-3" onClick={() => void submitClose()}>
                     <Lock className="h-4 w-4" />
                     Cerrar caja y calcular arqueo
                   </Button>
-                  {!closingComplete && (
-                    <p className="mt-1.5 text-[11px] text-brand-300">
-                      Completa el checklist de cierre para habilitar el arqueo.
+                  {feedback && (
+                    <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-700">
+                      {feedback}
                     </p>
                   )}
+                  <p className="mt-1.5 text-[11px] text-ink-400">
+                    El checklist de cierre es opcional; puedes completarlo desde Checklists.
+                  </p>
                 </div>
               </SectionCard>
 
               <SectionCard title="Libro diario de gastos">
-                <div className="grid gap-2 sm:grid-cols-[1fr_120px_150px_auto] sm:items-end">
-                  <Field label="Concepto">
-                    <Input
-                      value={concept}
-                      onChange={(event) => setConcept(event.target.value)}
-                      placeholder="Ej: domicilio, hielo, aseo…"
-                    />
-                  </Field>
-                  <Field label="Monto">
-                    <Input
-                      type="number"
-                      value={amount}
-                      onChange={(event) => setAmount(event.target.value)}
-                      placeholder="0"
-                    />
-                  </Field>
-                  <Field label="Categoría">
-                    <Select value={category} onChange={(event) => setCategory(event.target.value)}>
-                      <option value="operativo">Operativo</option>
-                      <option value="insumos">Insumos</option>
-                      <option value="domicilio">Domicilio</option>
-                      <option value="nomina">Nómina</option>
-                      <option value="otro">Otro</option>
-                    </Select>
-                  </Field>
-                  <Button variant="secondary" onClick={() => void submitExpense()}>
-                    <Plus className="h-4 w-4" />
-                    Agregar
-                  </Button>
-                </div>
-
-                <div className="mt-3 divide-y divide-ink-100">
-                  {activeExpenses.map((expense) => (
-                    <div key={expense.id} className="flex items-center justify-between py-2">
-                      <div>
-                        <p className="text-xs font-semibold text-ink-800">{expense.concept}</p>
-                        <p className="text-[10px] uppercase text-ink-400">
-                          {expense.category} · {formatDateTime(expense.created_at)}
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-accent-600">
-                        −{formatCOP(expense.amount)}
-                      </span>
-                    </div>
-                  ))}
-                  {activeExpenses.length === 0 && (
-                    <p className="py-4 text-center text-xs text-ink-400">
-                      Sin gastos registrados en este turno.
-                    </p>
-                  )}
-                </div>
-                {feedback && (
-                  <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-700">
-                    {feedback}
-                  </p>
-                )}
+                <ExpenseBook
+                  closure={activeClosure}
+                  expenses={activeExpenses}
+                  onAdd={(concept, amount, category) =>
+                    addExpense(activeClosure.id, concept, amount, category)
+                  }
+                />
               </SectionCard>
             </>
           ) : (
@@ -348,8 +255,8 @@ export function CashClosurePage() {
                 (faltante o sobrante).
               </li>
               <li>
-                <strong className="text-ink-800">Utilidad neta:</strong> ingresos totales − gastos
-                del turno.
+                <strong className="text-ink-800">Utilidad neta estimada:</strong> 50% de las ventas
+                del turno − gastos.
               </li>
             </ul>
           </SectionCard>
@@ -428,10 +335,6 @@ export function CashClosurePage() {
         diferencia y utilidad al abrir/cerrar el turno, evitando manipulación desde el cliente.
       </p>
 
-      <ClosingChecklistModal
-        open={openClosingChecklist}
-        onClose={() => setOpenClosingChecklist(false)}
-      />
     </div>
   )
 }

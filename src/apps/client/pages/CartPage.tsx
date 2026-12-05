@@ -44,7 +44,7 @@ export function CartPage() {
   const fee = fulfillment === 'delivery' ? deliveryFee : 0
   const total = subtotal + fee
 
-  const confirmLocalOrder = async () => {
+  const confirmPickupOrder = async () => {
     let saved: { name?: string; phone?: string } | null = null
     try {
       const raw = localStorage.getItem(CHECKOUT_KEY)
@@ -61,7 +61,7 @@ export function CartPage() {
     const order = await createOrder({
       customerName,
       customerPhone,
-      channel: 'local',
+      channel: 'pickup',
       paymentMethod: 'bre_b',
       items: items.map((item) => ({
         product: item.product,
@@ -186,7 +186,7 @@ export function CartPage() {
               <dt className="text-ink-500">
                 {fulfillment === 'delivery'
                   ? `Domicilio (${channelLabel(route.channel)})`
-                  : 'Estoy Entusado · sin domicilio'}
+                  : 'Recogida · sin domicilio'}
               </dt>
               <dd className="font-semibold">{fee > 0 ? formatCOP(fee) : 'Gratis'}</dd>
             </div>
@@ -206,12 +206,12 @@ export function CartPage() {
             </div>
           )}
 
-          {fulfillment === 'local' ? (
+          {fulfillment === 'pickup' ? (
             <Button
               className="mt-4 w-full bg-emerald-500 text-ink-950 hover:bg-emerald-400"
               size="lg"
               loading={submitting}
-              onClick={() => void confirmLocalOrder()}
+              onClick={() => void confirmPickupOrder()}
             >
               Confirmar pedido · {formatCOP(total)}
             </Button>
@@ -226,9 +226,9 @@ export function CartPage() {
             </Button>
           )}
 
-          {fulfillment === 'local' && (
+          {fulfillment === 'pickup' && (
             <p className="mt-2 text-center text-[10px] text-ink-400">
-              Estoy Entusado · no necesitas dirección.
+              Recogida · no necesitas dirección.
             </p>
           )}
 

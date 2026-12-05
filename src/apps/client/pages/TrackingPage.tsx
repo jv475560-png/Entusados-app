@@ -7,6 +7,7 @@ import {
   Clock3,
   Copy,
   MapPin,
+  MessageCircle,
   PackageCheck,
   ReceiptText,
   ShieldCheck,
@@ -25,6 +26,12 @@ import {
 } from '@/shared/ui/OrderMeta'
 import { formatCOP } from '@/shared/lib/format'
 import { channelLabel } from '@/shared/lib/schedule'
+import {
+  buildReceiptMessage,
+  PAYMENT_NUMBER,
+  whatsAppLink,
+  WHATSAPP_NUMBER,
+} from '@/shared/lib/whatsapp'
 import type { PaymentProvider } from '@/shared/types'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -88,6 +95,15 @@ export function TrackingPage() {
   const isExternal = order.channel === 'rappi' || order.channel === 'didi'
   const isOwnDelivery = order.channel === 'own_delivery'
   const isFront = order.channel === 'front_delivery'
+  const receiptMessage = buildReceiptMessage({
+    orderNumber: order.code,
+    modeLabel:
+      order.channel === 'pickup' || order.channel === 'local' || order.channel === 'dine_in'
+        ? 'Recogida'
+        : 'Domicilio',
+    amount: formatCOP(order.total).replace(/\s+/g, ''),
+  })
+  const receiptUrl = whatsAppLink(WHATSAPP_NUMBER, receiptMessage)
 
   return (
     <div className="space-y-4">
@@ -245,8 +261,8 @@ export function TrackingPage() {
                     Transferencia Bre-B / banco
                   </p>
                   <p className="mt-1 text-[11px] leading-relaxed text-ink-600">
-                    Envía {formatCOP(order.total)} a Nequi/Bre-B <strong>3144358430</strong> y usa
-                    como referencia:
+                    Envía {formatCOP(order.total)} a Nequi/Bre-B{' '}
+                    <strong>{PAYMENT_NUMBER}</strong> y usa como referencia:
                   </p>
                   <button
                     onClick={() => {
@@ -259,6 +275,16 @@ export function TrackingPage() {
                     <Copy className="h-3.5 w-3.5" />
                     {copied ? 'Copiado' : order.code}
                   </button>
+
+                  <a
+                    href={receiptUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-600"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Enviar comprobante por WhatsApp
+                  </a>
 
                   {!hasPendingPayment && !isSupabaseEnabled && (
                     <button

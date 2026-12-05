@@ -24,7 +24,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
       <Button
         size="sm"
         variant="outline"
-        className="border-white/10 text-white/70 hover:bg-white/10 hover:text-white"
+        className="border-white/10 bg-transparent text-white/70 hover:bg-white/10 hover:text-white"
         onClick={() => {
           void signOut().then(() => navigate('/admin'))
         }}

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Loader2,
-  LocateFixed,
   MapPin,
   Search,
   Truck,
@@ -64,17 +63,15 @@ export function CheckoutPage() {
   const customerName =
     saved.current?.name ||
     (fullName && fullName !== 'Cliente ENTUSADOS' ? fullName : 'Cliente ENTUSADOS')
-  const customerPhone = saved.current?.phone || phone || ''
+  const [customerPhone, setCustomerPhone] = useState(saved.current?.phone || phone || '')
   const [address, setAddress] = useState(saved.current?.address || '')
   const [isConjunto, setIsConjunto] = useState(saved.current?.isConjunto ?? false)
   const [tower, setTower] = useState(saved.current?.tower || '')
   const [apartment, setApartment] = useState(saved.current?.apartment || '')
-  const [leaveAtGate, setLeaveAtGate] = useState(saved.current?.leaveAtGate ?? false)
-  const [selectedPlace, setSelectedPlace] = useState<{
-    lat: number
-    lng: number
-    neighborhood: string
-  } | null>(
+  const [leaveAtGate, setLeaveAtGate] = useState(
+    (saved.current?.isConjunto && saved.current?.leaveAtGate) ?? false,
+  )
+  const savedCoords = useRef<{ lat: number; lng: number; neighborhood: string } | null>(
     saved.current?.lat != null && saved.current?.lng != null
       ? {
           lat: saved.current.lat,
@@ -83,15 +80,25 @@ export function CheckoutPage() {
         }
       : null,
   )
+  // Solo se usa al elegir manualmente una dirección; el GPS actual tiene prioridad.
+  const [selectedPlace, setSelectedPlace] = useState<{
+    lat: number
+    lng: number
+    neighborhood: string
+  } | null>(null)
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const addressTouched = useRef(Boolean(saved.current?.address))
   const requestedGeo = useRef(false)
 
   const effectiveLocation = {
-    lat: selectedPlace?.lat ?? geo.position?.lat ?? null,
-    lng: selectedPlace?.lng ?? geo.position?.lng ?? null,
-    neighborhood: selectedPlace?.neighborhood ?? geo.neighborhood ?? null,
+    lat: selectedPlace?.lat ?? geo.position?.lat ?? savedCoords.current?.lat ?? null,
+    lng: selectedPlace?.lng ?? geo.position?.lng ?? savedCoords.current?.lng ?? null,
+    neighborhood:
+      selectedPlace?.neighborhood ??
+      geo.neighborhood ??
+      savedCoords.current?.neighborhood ??
+      null,
     address: address.trim() || null,
   }
 
@@ -156,6 +163,14 @@ export function CheckoutPage() {
     if (fulfillment === 'delivery' && !address.trim()) {
       return setLocalError('Necesitamos tu dirección para el domicilio.')
     }
+    if (
+      fulfillment === 'delivery' &&
+      customerPhone.replace(/\D/g, '').length < 7
+    ) {
+      return setLocalError(
+        'Escribe tu número de WhatsApp para que el domiciliario pueda contactarte.',
+      )
+    }
     if (fulfillment === 'delivery' && isConjunto && !tower.trim()) {
       return setLocalError('Indica la torre del conjunto.')
     }
@@ -169,10 +184,10 @@ export function CheckoutPage() {
 
     const order = await createOrder({
       customerName,
-      customerPhone,
+      customerPhone: customerPhone.trim(),
       channel:
-        fulfillment === 'local'
-          ? 'local'
+        fulfillment === 'pickup'
+          ? 'pickup'
           : route.handling === 'front'
             ? 'front_delivery'
             : route.channel === 'own'
@@ -180,8 +195,8 @@ export function CheckoutPage() {
               : route.channel,
       paymentMethod: 'bre_b',
       notes:
-        fulfillment === 'delivery' && leaveAtGate
-          ? 'Dejar el pedido en portería'
+        fulfillment === 'delivery' && isConjunto && leaveAtGate
+          ? 'Dejarlo en portería, ahora bajo por él'
           : undefined,
       deliveryAddress: fulfillment === 'delivery' ? fullAddress : undefined,
       deliveryLat: fulfillment === 'delivery' ? effectiveLocation.lat ?? undefined : undefined,
@@ -200,14 +215,14 @@ export function CheckoutPage() {
 
     if (!order) return
 
-    setProfile({ fullName: customerName, phone: customerPhone })
+    setProfile({ fullName: customerName, phone: customerPhone.trim() })
 
     try {
       localStorage.setItem(
         CHECKOUT_KEY,
         JSON.stringify({
           name: customerName,
-          phone: customerPhone,
+          phone: customerPhone.trim(),
           address: address.trim(),
           isConjunto,
           tower: tower.trim(),
@@ -256,33 +271,13 @@ export function CheckoutPage() {
                 1
               </span>
               <h2 className="text-sm font-bold text-ink-900">
-                {fulfillment === 'delivery' ? 'Dirección de entrega' : 'Estoy Entusado'}
+                {fulfillment === 'delivery' ? 'Dirección de entrega' : 'Recogida'}
               </h2>
             </div>
-            {fulfillment === 'delivery' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  addressTouched.current = false
-                  setSelectedPlace(null)
-                  setShowSuggestions(false)
-                  void geo.detect()
-                }}
-                disabled={geo.loading}
-              >
-                {geo.loading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <LocateFixed className="h-3.5 w-3.5" />
-                )}
-                Usar mi ubicación
-              </Button>
-            )}
           </div>
 
           {fulfillment === 'delivery' && (geo.error || !window.isSecureContext) && (
-            <p className="mt-1 text-right text-[11px] font-semibold text-red-500">
+            <p className="mt-1 text-[11px] font-semibold text-red-500">
               Denegado, ingresa la dirección.
             </p>
           )}
@@ -292,12 +287,26 @@ export function CheckoutPage() {
               <DeliveryRouteBanner compact location={effectiveLocation} />
 
               <Field
-                label="Dirección"
-                hint={
-                  geo.position
-                    ? `GPS: ${geo.position.lat.toFixed(5)}, ${geo.position.lng.toFixed(5)} · precisión ${Math.round(geo.position.accuracy)} m`
-                    : 'Busca por dirección o nombre del conjunto.'
-                }
+                label="Tu número de WhatsApp"
+                hint="El domiciliario lo usará para escribirte si necesita ubicarte."
+              >
+                <Input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(event) => setCustomerPhone(event.target.value)}
+                  placeholder="300 123 4567"
+                  autoComplete="tel"
+                  inputMode="tel"
+                />
+              </Field>
+              <p className="rounded-xl bg-ink-50 px-3 py-2 text-[11px] leading-relaxed text-ink-500">
+                Usaremos este número solo para contactarte por este pedido y coordinar la
+                entrega. El comprobante de pago lo envías por WhatsApp.
+              </p>
+
+              <Field
+                label="Busca por dirección o nombre del conjunto"
+                hint="Tu ubicación se comparte con el domiciliario."
               >
                 <div className="relative">
                   <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-400" />
@@ -346,7 +355,10 @@ export function CheckoutPage() {
                 <input
                   type="checkbox"
                   checked={isConjunto}
-                  onChange={(event) => setIsConjunto(event.target.checked)}
+                  onChange={(event) => {
+                    setIsConjunto(event.target.checked)
+                    if (!event.target.checked) setLeaveAtGate(false)
+                  }}
                   className="h-4 w-4 accent-brand-500"
                 />
                 Es conjunto
@@ -371,22 +383,23 @@ export function CheckoutPage() {
                 </div>
               )}
 
-              <label className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
-                <input
-                  type="checkbox"
-                  checked={leaveAtGate}
-                  onChange={(event) => setLeaveAtGate(event.target.checked)}
-                  className="h-4 w-4 accent-emerald-500"
-                />
-                Deja el pedido en portería
-              </label>
+              {isConjunto && (
+                <label className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={leaveAtGate}
+                    onChange={(event) => setLeaveAtGate(event.target.checked)}
+                    className="h-4 w-4 accent-emerald-500"
+                  />
+                  Déjalo en portería, ahora bajo por él
+                </label>
+              )}
             </div>
           ) : (
             <div className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-800">
               <UtensilsCrossed className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
-                Estás en el punto físico ENTUSADOS. Al recibir tu pedido el equipo te preguntará
-                si es <strong>para la mesa o para llevar</strong>. No se cobra domicilio.
+                Recogida en ENTUSADOS. No necesitas dirección ni pagas domicilio.
               </p>
             </div>
           )}
@@ -453,7 +466,7 @@ export function CheckoutPage() {
             ) : (
               <>
                 <UtensilsCrossed className="h-3.5 w-3.5" />
-                Estoy Entusado · sin domicilio
+                Recogida · sin domicilio
               </>
             )}
           </div>

@@ -1,15 +1,16 @@
-import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { CheckCircle2, Copy, MessageCircle } from 'lucide-react'
+import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { useOrder } from '@/modules/ordering/hooks/useOrders'
 import { formatCOP } from '@/shared/lib/format'
+import {
+  buildReceiptMessage,
+  WHATSAPP_NUMBER,
+} from '@/shared/lib/whatsapp'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState, Skeleton } from '@/shared/ui/Feedback'
 
-const PAYMENT_NUMBER = '3144358430'
-const WHATSAPP_NUMBER = '573144358430'
-
 export function orderNumberFromCode(code: string): string {
+  if (/^\d+$/.test(code)) return code
   const parts = code.split('-')
   const suffix = parts[parts.length - 1] ?? ''
   const numeric = Number.parseInt(suffix, 10)
@@ -22,7 +23,6 @@ export function OrderSuccessPage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
   const { order, loading } = useOrder(orderId)
-  const [copied, setCopied] = useState(false)
 
   if (loading) {
     return (
@@ -44,7 +44,15 @@ export function OrderSuccessPage() {
 
   const number = orderNumberFromCode(order.code)
   const amount = formatCOP(order.total).replace(/\s+/g, '')
-  const message = `Realicé mi pedido!\n⚡Orden ${number}.\n\nYa te envío comprobante de pago. \n\n📎${amount} por Bre-B  o Nequi al ${PAYMENT_NUMBER}`
+  const modeLabel =
+    order.channel === 'pickup' || order.channel === 'local' || order.channel === 'dine_in'
+      ? 'Recogida'
+      : 'Domicilio'
+  const message = buildReceiptMessage({
+    orderNumber: number,
+    modeLabel,
+    amount,
+  })
 
   const openWhatsApp = () => {
     const text = encodeURIComponent(message)
@@ -82,60 +90,22 @@ export function OrderSuccessPage() {
           Pedido realizado
         </p>
         <p className="mt-1 font-display text-3xl text-white">Orden {number}.</p>
-        <p className="mt-1 text-sm text-white/50">
-          Bre-B · {formatCOP(order.total)}
+        <p className="mt-1 text-sm font-semibold text-white/50">
+          Total · {formatCOP(order.total)}
+        </p>
+        <p className="mx-auto mt-3 max-w-xs text-xs leading-relaxed text-white/45">
+          Envía tu comprobante de pago por WhatsApp para que podamos iniciar la preparación de tu
+          pedido.
         </p>
 
-        <div className="mt-5 rounded-2xl border border-brand-400/20 bg-brand-500/10 p-4 text-left">
-          <p className="text-xs font-bold text-brand-200">
-            Realiza el pago para iniciar la orden
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-white/60">
-            Transfiere por Bre-B o Nequi al número o llave:
-          </p>
-          <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-ink-950/70 px-3 py-2">
-            <span className="text-lg font-extrabold tracking-wide text-white">
-              {PAYMENT_NUMBER}
-            </span>
-            <button
-              onClick={() => {
-                void navigator.clipboard?.writeText(PAYMENT_NUMBER)
-                setCopied(true)
-                window.setTimeout(() => setCopied(false), 1500)
-              }}
-              className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold text-white/70 hover:bg-white/20"
-            >
-              <Copy className="h-3 w-3" />
-              {copied ? 'Copiado' : 'Copiar'}
-            </button>
-          </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-white/50">
-            Envía el comprobante por WhatsApp para que el equipo confirme el pago e inicie la
-            preparación.
-          </p>
-        </div>
-
         <Button
-          className="mt-4 w-full bg-emerald-500 text-ink-950 hover:bg-emerald-400"
+          className="mt-5 w-full bg-emerald-500 text-ink-950 hover:bg-emerald-400"
           size="lg"
           onClick={openWhatsApp}
         >
           <MessageCircle className="h-5 w-5" />
-          Volver a WhatsApp
+          Enviar comprobante por WhatsApp
         </Button>
-
-        <div className="mt-3 text-xs">
-          <button
-            onClick={() => navigate('/')}
-            className="font-semibold text-white/40 hover:text-white/70"
-          >
-            Volver al menú
-          </button>
-        </div>
-
-        <p className="mt-3 text-[10px] text-white/25">
-          {PAYMENT_NUMBER} · {order.customer_name}
-        </p>
       </div>
     </div>
   )

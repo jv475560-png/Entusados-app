@@ -43,6 +43,7 @@ export interface CreateOrderInput {
   customerPhone: string
   channel: OrderChannel
   paymentMethod: PaymentMethod
+  paymentStatus?: PaymentNotification['status']
   address?: string
   lat?: number
   lng?: number
@@ -130,17 +131,11 @@ interface DemoState {
 }
 
 function nextOrderCode(orders: Order[]): string {
-  const now = new Date()
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: '2-digit',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00'
-  const stamp = `${get('year')}${get('month')}${get('day')}`
-  const next = orders.length + 1
-  return `ENT-${stamp}-${String(next).padStart(4, '0')}`
+  const highest = orders.reduce((max, order) => {
+    const numeric = /^\d+$/.test(order.code) ? Number(order.code) : 0
+    return Math.max(max, numeric)
+  }, 0)
+  return String(highest + 1).padStart(2, '0')
 }
 
 function seedItems(): OrderItem[] {
@@ -261,7 +256,8 @@ export const useDemoStore = create<DemoState>()(
           channel,
           status: 'pending',
           payment_method: input.paymentMethod,
-          payment_status: input.paymentMethod === 'cash' ? 'confirmed' : 'pending',
+          payment_status:
+            input.paymentStatus ?? (input.paymentMethod === 'cash' ? 'confirmed' : 'pending'),
           delivery_address: input.address ?? null,
           delivery_lat: input.lat ?? null,
           delivery_lng: input.lng ?? null,
@@ -544,7 +540,7 @@ export const useDemoStore = create<DemoState>()(
                   expenses_total: expensesTotal,
                   expected_cash: expectedCash,
                   difference: closingCash - expectedCash,
-                  net_profit: cashIncome + digitalIncome - expensesTotal,
+                  net_profit: Math.round((cashIncome + digitalIncome) * 0.5 - expensesTotal),
                   notes: notes ?? c.notes,
                 }
               : c,
@@ -600,7 +596,7 @@ export const useDemoStore = create<DemoState>()(
     }),
     {
       name: 'entusados-demo-v1',
-      version: 12,
+      version: 14,
       migrate: (persisted, version) => {
         const base = initialState()
         if (version < 3) {
@@ -638,12 +634,19 @@ export const useDemoStore = create<DemoState>()(
             settings: { ...base.settings, ...previousSettings, deliveryFee: 3500 },
           } as DemoState
         }
-        if (version < 12) {
+        if (version < 13) {
           return {
             ...base,
             ...(persisted as Record<string, unknown>),
             products: demoProducts,
             promotions: demoPromotions,
+          } as DemoState
+        }
+        if (version < 14) {
+          return {
+            ...base,
+            ...(persisted as Record<string, unknown>),
+            zones: demoZones,
           } as DemoState
         }
         return persisted as DemoState
@@ -668,6 +671,18 @@ export const useDemoStore = create<DemoState>()(
     },
   ),
 )
+
+/**
+ * En modo demo los pedidos viven en localStorage. Este listener sincroniza
+ * pestañas del mismo dominio para que el admin vea lo que crea el cliente.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'entusados-demo-v1' && event.newValue) {
+      void useDemoStore.persist.rehydrate()
+    }
+  })
+}
 
 export function selectLowStock(state: DemoState): Ingredient[] {
   return state.ingredients.filter((ingredient) => ingredient.stock_qty <= ingredient.min_stock)

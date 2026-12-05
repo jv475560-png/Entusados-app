@@ -87,6 +87,15 @@ export async function signInStaff(email: string, password: string): Promise<Staf
 
   const role = (profile as { role: UserRole }).role
   const fullName = (profile as { full_name: string }).full_name
+
+  if (role === 'customer') {
+    await supabase.auth.signOut()
+    return {
+      ok: false,
+      error: 'Este usuario no tiene rol de staff. Asígnale admin o courier en la tabla profiles.',
+    }
+  }
+
   useAuthStore.getState().hydrateSession({ userId: data.user.id, role, fullName })
 
   return { ok: true, role }

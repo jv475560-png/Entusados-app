@@ -1,4 +1,10 @@
-export type UserRole = 'customer' | 'cashier' | 'kitchen' | 'admin'
+export type UserRole =
+  | 'customer'
+  | 'cashier'
+  | 'waiter'
+  | 'kitchen'
+  | 'courier'
+  | 'admin'
 
 export type ProductCategory =
   | 'elotes'

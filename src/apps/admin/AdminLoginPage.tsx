@@ -3,16 +3,20 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
 import { homeForRole, signInStaff, useAuthStore } from '@/shared/services/auth'
 import { isSupabaseEnabled } from '@/shared/services/supabase'
+import { ROLES, type UserRole } from '@/shared/types'
 import { Logo } from '@/shared/ui/Brand'
 import { Button } from '@/shared/ui/Button'
-import { Field, Input } from '@/shared/ui/Input'
+import { Field, Input, Select } from '@/shared/ui/Input'
 import { Badge } from '@/shared/ui/Badge'
+
+const DEMO_ROLES: UserRole[] = ['admin', 'courier']
 
 export function AdminLoginPage() {
   const navigate = useNavigate()
   const enterAsRole = useAuthStore((state) => state.enterAsRole)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [demoRole, setDemoRole] = useState<UserRole>('admin')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,10 +34,10 @@ export function AdminLoginPage() {
     setLoading(true)
 
     if (!isSupabaseEnabled) {
-      const name = email.split('@')[0] || 'Administrador'
-      enterAsRole('admin', name.charAt(0).toUpperCase() + name.slice(1))
+      const name = email.split('@')[0] || ROLES[demoRole]?.label || 'Equipo'
+      enterAsRole(demoRole, name.charAt(0).toUpperCase() + name.slice(1))
       setLoading(false)
-      navigate('/admin')
+      navigate(homeForRole(demoRole))
       return
     }
 
@@ -67,11 +71,11 @@ export function AdminLoginPage() {
             </Badge>
           </div>
           <h1 className="mt-4 font-display text-3xl leading-none text-white">
-            ACCESO ADMIN / GERENCIA
+            ACCESO ADMIN / DOMICILIARIO
           </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-white/50">
-            Área privada para editar combos, cobertura, inventario, pagos y caja. Inicia
-            sesión con tu correo corporativo.
+            Entra como administrador (con cocina, mesa y POS unificados) o como
+            domiciliario. Accede con tu usuario y contraseña.
           </p>
 
           <div className="mt-5 space-y-3">
@@ -106,6 +110,21 @@ export function AdminLoginPage() {
             </Field>
           </div>
 
+          {!isSupabaseEnabled && (
+            <Field label="Rol de prueba (demo)">
+              <Select
+                value={demoRole}
+                onChange={(event) => setDemoRole(event.target.value as UserRole)}
+              >
+                {DEMO_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {ROLES[role]?.label ?? role}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
           {error && (
             <p className="mt-3 rounded-xl bg-accent-500/10 px-3 py-2 text-xs font-medium text-accent-300">
               {error}
@@ -126,7 +145,7 @@ export function AdminLoginPage() {
             <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0" />
             {isSupabaseEnabled
               ? 'El rol se toma de la tabla profiles. Crea los usuarios staff en Supabase Auth.'
-              : 'Modo demo: usa cualquier correo y una contraseña de 4+ caracteres para entrar como administrador.'}
+              : 'Modo demo: usa cualquier correo, una contraseña de 4+ caracteres y elige Admin o Domiciliario.'}
           </p>
         </div>
       </div>
