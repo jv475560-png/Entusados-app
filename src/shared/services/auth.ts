@@ -15,6 +15,7 @@ interface AuthState {
   setProfile: (patch: { fullName?: string; phone?: string }) => void
   enterAsRole: (role: UserRole, fullName?: string) => void
   hydrateSession: (payload: { userId: string; role: UserRole; fullName: string }) => void
+  resetSession: () => void
   signOut: () => Promise<void>
 }
 
@@ -49,6 +50,14 @@ export const useAuthStore = create<AuthState>()(
         })),
       hydrateSession: ({ userId, role, fullName }) =>
         set({ userId, role, fullName, isAnonymous: false }),
+      resetSession: () =>
+        set({
+          userId: null,
+          role: 'customer',
+          fullName: 'Cliente ENTUSADOS',
+          phone: '',
+          isAnonymous: true,
+        }),
       signOut: async () => {
         if (isSupabaseEnabled && supabase) {
           await supabase.auth.signOut()

@@ -19,6 +19,7 @@ import { useGeolocation } from '@/modules/delivery/hooks/useGeolocation'
 import { BikeNavigationMap } from '@/modules/delivery/components/BikeNavigationMap'
 import { distanceKm } from '@/shared/lib/geocoding'
 import { formatCOP, formatDateTime, formatNumber } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import type { GeoPosition, Order } from '@/shared/types'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -58,22 +59,22 @@ const QUICK_MESSAGES = [
   {
     label: 'Voy en camino',
     text: (order: Order) =>
-      `Hola, soy el domiciliario de ENTUSADOS. Tu pedido ${order.code} ya va en camino. 🛵`,
+      `Hola, soy el domiciliario de ENTUSADOS. Tu pedido ${orderNumberFromCode(order.code)} ya va en camino. 🛵`,
   },
   {
     label: 'Estoy llegando',
     text: (order: Order) =>
-      `Hola, estoy llegando con tu pedido ${order.code} de ENTUSADOS. Por favor sal a recibirlo.`,
+      `Hola, estoy llegando con tu pedido ${orderNumberFromCode(order.code)} de ENTUSADOS. Por favor sal a recibirlo.`,
   },
   {
     label: 'Ya llegué',
     text: (order: Order) =>
-      `Hola, ya llegué con tu pedido ${order.code} de ENTUSADOS. Estoy afuera.`,
+      `Hola, ya llegué con tu pedido ${orderNumberFromCode(order.code)} de ENTUSADOS. Estoy afuera.`,
   },
   {
     label: 'No encuentro',
     text: (order: Order) =>
-      `Hola, no encuentro la dirección para tu pedido ${order.code} de ENTUSADOS. ¿Me confirmas por dónde entrar?`,
+      `Hola, no encuentro la dirección para tu pedido ${orderNumberFromCode(order.code)} de ENTUSADOS. ¿Me confirmas por dónde entrar?`,
   },
 ] as const
 
@@ -129,7 +130,7 @@ export function CourierPage() {
         setAlert(
           `${pendingForCourier.length} domicilio(s) pagado(s) por atender · ${pendingForCourier
             .slice(0, 3)
-            .map((order) => order.code)
+            .map((order) => orderNumberFromCode(order.code))
             .join(', ')}`,
         )
       }
@@ -151,7 +152,7 @@ export function CourierPage() {
         (!previous || previous.payment !== 'confirmed')
       ) {
         notify(
-          `Domicilio pagado · ${order.code}`,
+          `Domicilio pagado · ${orderNumberFromCode(order.code)}`,
           `${order.customer_name} · ${formatCOP(order.total)}`,
         )
       }
@@ -161,7 +162,7 @@ export function CourierPage() {
         order.status === 'ready' &&
         previous?.status !== 'ready'
       ) {
-        notify(`Listo para salir · ${order.code}`, order.delivery_address ?? 'Domicilio ENTUSADOS')
+        notify(`Listo para salir · ${orderNumberFromCode(order.code)}`, order.delivery_address ?? 'Domicilio ENTUSADOS')
       }
 
       knownRef.current.set(order.id, {
@@ -325,7 +326,9 @@ export function CourierPage() {
         onClose={() => setNavigationOrder(null)}
         tone="dark"
         size="lg"
-        title={`Ruta · Orden ${navigationOrder?.code ?? ''}`}
+        title={`Ruta · Orden ${
+          navigationOrder ? orderNumberFromCode(navigationOrder.code) : ''
+        }`}
         description={navigationOrder?.delivery_address ?? 'Dirección del cliente'}
         footer={
           <div className="flex gap-2">
@@ -363,7 +366,7 @@ export function CourierPage() {
                 Navegando en bicicleta
               </p>
               <p className="truncate text-sm font-bold text-white">
-                Orden {activeTrip.code} · {activeTrip.customer_name}
+                Orden {orderNumberFromCode(activeTrip.code)} · {activeTrip.customer_name}
               </p>
             </div>
             <button
@@ -470,7 +473,7 @@ function DeliveryColumn({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-extrabold text-brand-300">{order.code}</p>
+                <p className="text-sm font-extrabold text-brand-300">{orderNumberFromCode(order.code)}</p>
                 <p className="text-[11px] text-white/50">{order.customer_name}</p>
               </div>
               <StatusBadge status={order.status} />

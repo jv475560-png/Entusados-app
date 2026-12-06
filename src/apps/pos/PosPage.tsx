@@ -24,6 +24,7 @@ import { useAuthStore } from '@/shared/services/auth'
 import { isSupabaseEnabled } from '@/shared/services/supabase'
 import { useDemoStore } from '@/shared/services/demo/demoStore'
 import { formatCOP } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import type { Order, PaymentMethod, PaymentProvider } from '@/shared/types'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
@@ -121,7 +122,10 @@ export function PosPage() {
                 <p className="text-sm font-bold text-white">Pedido en frente</p>
                 <p className="text-[11px] text-white/60">
                   {frontOrders
-                    .map((order) => `${order.code} · ${order.delivery_address ?? 'Condominios del Ensueño 1'}`)
+                    .map(
+                      (order) =>
+                        `${orderNumberFromCode(order.code)} · ${order.delivery_address ?? 'Condominios del Ensueño 1'}`,
+                    )
                     .join(' — ')}
                 </p>
               </div>
@@ -183,7 +187,9 @@ export function PosPage() {
                 className="w-44 shrink-0 rounded-xl border border-white/10 bg-white/5 p-2.5"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-bold text-brand-300">{order.code}</span>
+                  <span className="text-[11px] font-bold text-brand-300">
+                    {orderNumberFromCode(order.code)}
+                  </span>
                   <StatusBadge status={order.status} />
                 </div>
                 <p className="mt-1 truncate text-[11px] text-white/60">
@@ -379,7 +385,9 @@ export function PosPage() {
         {created && (
           <div className="space-y-3 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-            <p className="font-display text-4xl text-ink-900">{created.code}</p>
+            <p className="font-display text-4xl text-ink-900">
+              {orderNumberFromCode(created.code)}
+            </p>
             <p className="text-sm text-ink-500">
               {created.items?.length ?? 0} ítems · {formatCOP(created.total)}
             </p>

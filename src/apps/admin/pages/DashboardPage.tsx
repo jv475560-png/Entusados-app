@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
-  ArrowRight,
-  Calculator,
   Clock3,
   DollarSign,
   Receipt,
+  RotateCcw,
   TrendingUp,
 } from 'lucide-react'
 import { useOrders } from '@/modules/ordering/hooks/useOrders'
@@ -14,14 +12,14 @@ import { useCashClosure } from '@/modules/accounting/hooks/useCashClosure'
 import { isSupabaseEnabled } from '@/shared/services/supabase'
 import { estimatedNetProfit } from '@/shared/lib/finance'
 import { formatCOP } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import { getBogotaTime } from '@/shared/lib/schedule'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
-import { Field, Input } from '@/shared/ui/Input'
-import { StatusBadge } from '@/shared/ui/OrderMeta'
+import { Modal } from '@/shared/ui/Modal'
+import { ChannelBadge, StatusBadge } from '@/shared/ui/OrderMeta'
 import { PageHeader, SectionCard, StatCard } from '../components/AdminUi'
 import { ExpenseBook } from '../components/ExpenseBook'
-import { StartDayModal } from '../components/StartDayModal'
 
 function bogotaDateKey(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -49,21 +47,21 @@ function bogotaDayLabel(date: Date): string {
 }
 
 export function DashboardPage() {
-  const { orders, activeOrders } = useOrders()
-  const { activeClosure, activeExpenses, openClosure, addExpense } = useCashClosure()
-  const [openingCash, setOpeningCash] = useState('150000')
-  const [startDayOpen, setStartDayOpen] = useState(false)
+  const { orders, activeOrders, resetTodayOrders } = useOrders()
+  const {
+    activeClosure,
+    activeExpenses,
+    loading: cashLoading,
+    openClosure,
+    addExpense,
+    resetShift,
+  } = useCashClosure()
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
 
   useEffect(() => {
-    if (sessionStorage.getItem('entusados-day-modal') !== '1') {
-      setStartDayOpen(true)
-    }
-  }, [])
-
-  const closeStartDay = () => {
-    sessionStorage.setItem('entusados-day-modal', '1')
-    setStartDayOpen(false)
-  }
+    if (!cashLoading && !activeClosure) void openClosure(0)
+  }, [cashLoading, activeClosure, openClosure])
 
   const clock = getBogotaTime()
   const todayKey = bogotaDateKey(new Date())
@@ -73,32 +71,18 @@ export function DashboardPage() {
   const confirmedToday = todayOrders.filter((order) => order.payment_status === 'confirmed')
   const salesToday = confirmedToday.reduce((sum, order) => sum + order.total, 0)
   const avgTicket = confirmedToday.length > 0 ? salesToday / confirmedToday.length : 0
+  const expensesToday = activeExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const profitToday = estimatedNetProfit(salesToday, expensesToday)
 
   const frontOrders = activeOrders.filter((order) => order.channel === 'front_delivery')
 
-  const cash = useMemo(() => {
-    const since = activeClosure ? new Date(activeClosure.opened_at).getTime() : 0
-    const inRange = orders.filter(
-      (order) =>
-        order.payment_status === 'confirmed' &&
-        new Date(order.created_at).getTime() >= since,
-    )
-    const cashIncome = inRange
-      .filter((order) => order.payment_method === 'cash')
-      .reduce((sum, order) => sum + order.total, 0)
-    const digitalIncome = inRange
-      .filter((order) => order.payment_method !== 'cash')
-      .reduce((sum, order) => sum + order.total, 0)
-    const expenses = activeExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-    const opening = activeClosure?.opening_cash ?? 0
-    return {
-      cashIncome,
-      digitalIncome,
-      expenses,
-      expected: opening + cashIncome - expenses,
-      profit: estimatedNetProfit(cashIncome + digitalIncome, expenses),
-    }
-  }, [activeClosure, activeExpenses, orders])
+  const resetDay = async () => {
+    setResetting(true)
+    await resetTodayOrders()
+    await resetShift()
+    setResetting(false)
+    setResetOpen(false)
+  }
 
   const monthly = useMemo(() => {
     const confirmed = orders.filter((order) => order.payment_status === 'confirmed')
@@ -144,12 +128,18 @@ export function DashboardPage() {
       <PageHeader
         eyebrow="Panel administrador"
         title="ADMIN"
-        description="Ventas, pedidos y caja del turno. Cocina y Orden siempre disponibles en el menú superior."
+        description="Ventas, pedidos y gastos del día. Cocina y Orden siempre disponibles en el menú superior."
         actions={
-          <Badge variant="outline">
-            <Clock3 className="h-3 w-3" />
-            {clock.label} Bogotá
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              <Clock3 className="h-3 w-3" />
+              {clock.label} Bogotá
+            </Badge>
+            <Button variant="outline" onClick={() => setResetOpen(true)}>
+              <RotateCcw className="h-4 w-4" />
+              Reiniciar jornada
+            </Button>
+          </div>
         }
       />
 
@@ -170,7 +160,12 @@ export function DashboardPage() {
           <AlertTriangle className="h-4 w-4" />
           <strong>{frontOrders.length} pedido(s) para entregar en frente</strong>
           <span>
-            {frontOrders.map((order) => `${order.code} · ${order.delivery_address ?? ''}`).join(' — ')}
+            {frontOrders
+              .map(
+                (order) =>
+                  `${orderNumberFromCode(order.code)} · ${order.delivery_address ?? ''}`,
+              )
+              .join(' — ')}
           </span>
         </div>
       )}
@@ -183,13 +178,15 @@ export function DashboardPage() {
           icon={DollarSign}
           tone="green"
         />
-        <StatCard
-          label="Pedidos de hoy"
-          value={todayOrders.length}
-          hint={`${activeOrders.length} activos`}
-          icon={Receipt}
-          tone="brand"
-        />
+        <a href="#pedidos-hoy" className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+          <StatCard
+            label="Pedidos de hoy"
+            value={todayOrders.length}
+            hint={`${activeOrders.length} activos · ver lista`}
+            icon={Receipt}
+            tone="brand"
+          />
+        </a>
         <StatCard
           label="Ticket promedio"
           value={formatCOP(avgTicket)}
@@ -201,87 +198,26 @@ export function DashboardPage() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <SectionCard
-          title="Caja del turno"
-          action={
-            <Badge variant={activeClosure ? 'success' : 'warning'}>
-              {activeClosure ? 'Abierta' : 'Cerrada'}
-            </Badge>
-          }
+          title="Resumen del día"
+          action={<Badge variant="success">En vivo</Badge>}
         >
-          {activeClosure ? (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-xl bg-ink-50 p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-ink-400">Efectivo esperado</p>
-                  <p className="mt-1 font-extrabold text-ink-900">{formatCOP(cash.expected)}</p>
-                </div>
-                <div className="rounded-xl bg-ink-50 p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-ink-400">Digital Bre-B</p>
-                  <p className="mt-1 font-extrabold text-ink-900">
-                    {formatCOP(cash.digitalIncome)}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-ink-50 p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-ink-400">Gastos</p>
-                  <p className="mt-1 font-extrabold text-ink-900">{formatCOP(cash.expenses)}</p>
-                </div>
-                <div className="rounded-xl bg-brand-50 p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-brand-700">
-                    Utilidad neta (50%)
-                  </p>
-                  <p className="mt-1 font-extrabold text-brand-800">{formatCOP(cash.profit)}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link to="/admin/contabilidad">
-                  <Button size="sm">
-                    Cerrar caja y arqueo
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link to="/admin/checklists">
-                  <Button size="sm" variant="outline">
-                    Checklists de turno
-                  </Button>
-                </Link>
-              </div>
-              <p className="text-[11px] text-ink-400">
-                Apertura: {formatCOP(activeClosure.opening_cash)} · efectivo{' '}
-                {formatCOP(cash.cashIncome)}
-              </p>
+          <div className="grid grid-cols-3 gap-2 text-sm">
+            <div className="rounded-xl bg-ink-50 p-2.5">
+              <p className="text-[10px] font-bold uppercase text-ink-400">Ventas</p>
+              <p className="mt-1 font-extrabold text-ink-900">{formatCOP(salesToday)}</p>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-xs text-ink-500">
-                No hay turno abierto. Registra la base inicial de efectivo.
-              </p>
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label="Efectivo inicial (COP)" className="w-44">
-                  <Input
-                    type="number"
-                    value={openingCash}
-                    onChange={(event) => setOpeningCash(event.target.value)}
-                  />
-                </Field>
-                <Button
-                  onClick={() => {
-                    const value = Number(openingCash)
-                    if (Number.isFinite(value)) void openClosure(value)
-                  }}
-                >
-                  <Calculator className="h-4 w-4" />
-                  Abrir caja
-                </Button>
-              </div>
-              <Link
-                to="/admin/checklists"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-500"
-              >
-                Checklist de apertura (opcional)
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+            <div className="rounded-xl bg-ink-50 p-2.5">
+              <p className="text-[10px] font-bold uppercase text-ink-400">Gastos</p>
+              <p className="mt-1 font-extrabold text-ink-900">{formatCOP(expensesToday)}</p>
             </div>
-          )}
+            <div className="rounded-xl bg-brand-50 p-2.5">
+              <p className="text-[10px] font-bold uppercase text-brand-700">Utilidad (50%)</p>
+              <p className="mt-1 font-extrabold text-brand-800">{formatCOP(profitToday)}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-ink-400">
+            Utilidad estimada con el 50% de las ventas confirmadas menos los gastos del día.
+          </p>
         </SectionCard>
 
         <SectionCard
@@ -327,11 +263,7 @@ export function DashboardPage() {
       <SectionCard
         className="mt-4"
         title="Libro diario de gastos"
-        action={
-          <Badge variant={activeClosure ? 'success' : 'warning'}>
-            {activeClosure ? 'Turno abierto' : 'Sin turno'}
-          </Badge>
-        }
+        action={<Badge variant="neutral">Gastos de hoy</Badge>}
       >
         <ExpenseBook
           closure={activeClosure}
@@ -342,23 +274,30 @@ export function DashboardPage() {
         />
       </SectionCard>
 
-      <SectionCard className="mt-4" title="Pedidos recientes">
-        <div className="-mx-1 overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-sm">
+      <div id="pedidos-hoy" className="mt-4 scroll-mt-20">
+        <SectionCard title={`Pedidos de hoy · ${todayOrders.length}`}>
+          <div className="-mx-1 overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="text-[10px] uppercase tracking-wide text-ink-400">
                 <th className="px-1 pb-2 font-semibold">Pedido</th>
                 <th className="px-1 pb-2 font-semibold">Cliente</th>
+                <th className="px-1 pb-2 font-semibold">Canal</th>
                 <th className="px-1 pb-2 font-semibold">Estado</th>
                 <th className="px-1 pb-2 font-semibold">Pago</th>
                 <th className="px-1 pb-2 text-right font-semibold">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
-              {orders.slice(0, 8).map((order) => (
+              {todayOrders.map((order) => (
                 <tr key={order.id}>
-                  <td className="px-1 py-2.5 text-xs font-bold text-ink-900">{order.code}</td>
+                  <td className="px-1 py-2.5 text-xs font-bold text-ink-900">
+                    {orderNumberFromCode(order.code)}
+                  </td>
                   <td className="px-1 py-2.5 text-xs text-ink-500">{order.customer_name}</td>
+                  <td className="px-1 py-2.5">
+                    <ChannelBadge channel={order.channel} />
+                  </td>
                   <td className="px-1 py-2.5">
                     <StatusBadge status={order.status} />
                   </td>
@@ -370,27 +309,41 @@ export function DashboardPage() {
                   </td>
                 </tr>
               ))}
-              {orders.length === 0 && (
+              {todayOrders.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-xs text-ink-400">
-                    Aún no hay pedidos.
+                  <td colSpan={6} className="py-8 text-center text-xs text-ink-400">
+                    Aún no hay pedidos hoy.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
-      </SectionCard>
+          </div>
+        </SectionCard>
+      </div>
 
-      <StartDayModal
-        open={startDayOpen}
-        activeClosure={activeClosure}
-        onStart={async (cash) => {
-          await openClosure(cash)
-          sessionStorage.setItem('entusados-day-modal', '1')
-        }}
-        onClose={closeStartDay}
-      />
+      <Modal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Reiniciar jornada"
+        description="Esta acción no se puede deshacer."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setResetOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" loading={resetting} onClick={() => void resetDay()}>
+              <RotateCcw className="h-4 w-4" />
+              Borrar pedidos de hoy y reiniciar
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-ink-600">
+          Se eliminarán todos los pedidos creados hoy y se reiniciará la jornada, aunque ya
+          estuviera abierta. Úsalo solo para borrar pedidos de prueba.
+        </p>
+      </Modal>
     </div>
   )
 }

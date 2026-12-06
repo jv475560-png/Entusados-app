@@ -24,7 +24,7 @@ export function ExpenseBook({
 
   const submit = async () => {
     if (!closure) {
-      setFeedback('Abre la caja para registrar gastos del turno.')
+      setFeedback('La jornada aún no está lista para registrar gastos.')
       return
     }
     const value = Number(amount)
@@ -44,7 +44,7 @@ export function ExpenseBook({
     <div>
       {!closure && (
         <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
-          Abre la caja del turno para registrar gastos.
+          La jornada aún no está lista para registrar gastos.
         </p>
       )}
       <div className="grid gap-2 sm:grid-cols-[1fr_120px_150px_auto] sm:items-end">
@@ -99,7 +99,7 @@ export function ExpenseBook({
         ))}
         {expenses.length === 0 && (
           <p className="py-4 text-center text-xs text-ink-400">
-            Sin gastos registrados en este turno.
+            Sin gastos registrados hoy.
           </p>
         )}
       </div>

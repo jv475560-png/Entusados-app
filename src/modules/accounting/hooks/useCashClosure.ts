@@ -112,6 +112,31 @@ export function useCashClosure() {
     [closures],
   )
 
+  const resetShift = useCallback(async () => {
+    if (!isSupabaseEnabled || !supabase) {
+      useDemoStore.getState().resetCashClosure()
+      useDemoStore.getState().openCashClosure(0)
+      return
+    }
+
+    if (activeClosure) {
+      const { error: deleteError } = await supabase
+        .from('cash_closures')
+        .delete()
+        .eq('id', activeClosure.id)
+      if (deleteError) {
+        setError(deleteError.message)
+        return
+      }
+    }
+
+    const { error: openError } = await supabase
+      .from('cash_closures')
+      .insert({ opening_cash: 0 })
+    if (openError) setError(openError.message)
+    else await load()
+  }, [activeClosure, load])
+
   const activeExpenses = useMemo(
     () => (activeClosure ? expenses.filter((e) => e.cash_closure_id === activeClosure.id) : []),
     [activeClosure, expenses],
@@ -127,6 +152,7 @@ export function useCashClosure() {
     openClosure,
     addExpense,
     closeClosure,
+    resetShift,
     refresh: load,
   }
 }

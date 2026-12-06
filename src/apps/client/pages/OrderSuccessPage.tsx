@@ -2,22 +2,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { useOrder } from '@/modules/ordering/hooks/useOrders'
 import { formatCOP } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import {
   buildReceiptMessage,
   WHATSAPP_NUMBER,
 } from '@/shared/lib/whatsapp'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState, Skeleton } from '@/shared/ui/Feedback'
-
-export function orderNumberFromCode(code: string): string {
-  if (/^\d+$/.test(code)) return code
-  const parts = code.split('-')
-  const suffix = parts[parts.length - 1] ?? ''
-  const numeric = Number.parseInt(suffix, 10)
-  if (Number.isFinite(numeric)) return String(numeric)
-  const digits = code.replace(/\D/g, '')
-  return digits ? String(Number.parseInt(digits.slice(-4), 10)) : code
-}
 
 export function OrderSuccessPage() {
   const { orderId } = useParams()

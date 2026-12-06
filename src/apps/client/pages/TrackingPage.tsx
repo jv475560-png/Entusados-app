@@ -25,6 +25,7 @@ import {
   StatusBadge,
 } from '@/shared/ui/OrderMeta'
 import { formatCOP } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import { channelLabel } from '@/shared/lib/schedule'
 import {
   buildReceiptMessage,
@@ -96,7 +97,7 @@ export function TrackingPage() {
   const isOwnDelivery = order.channel === 'own_delivery'
   const isFront = order.channel === 'front_delivery'
   const receiptMessage = buildReceiptMessage({
-    orderNumber: order.code,
+    orderNumber: orderNumberFromCode(order.code),
     modeLabel:
       order.channel === 'pickup' || order.channel === 'local' || order.channel === 'dine_in'
         ? 'Recogida'
@@ -121,7 +122,9 @@ export function TrackingPage() {
             <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-brand-300">
               Pedido confirmado
             </p>
-            <h1 className="mt-1 font-display text-3xl text-white">{order.code}</h1>
+            <h1 className="mt-1 font-display text-3xl text-white">
+              {orderNumberFromCode(order.code)}
+            </h1>
             <p className="mt-1 text-xs text-white/60">
               {new Date(order.created_at).toLocaleString('es-CO', {
                 dateStyle: 'medium',
@@ -266,14 +269,14 @@ export function TrackingPage() {
                   </p>
                   <button
                     onClick={() => {
-                      void navigator.clipboard?.writeText(order.code)
+                      void navigator.clipboard?.writeText(orderNumberFromCode(order.code))
                       setCopied(true)
                       window.setTimeout(() => setCopied(false), 1500)
                     }}
                     className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-ink-900 shadow-sm"
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    {copied ? 'Copiado' : order.code}
+                    {copied ? 'Copiado' : orderNumberFromCode(order.code)}
                   </button>
 
                   <a

@@ -199,6 +199,7 @@ create table if not exists public.orders (
   created_at          timestamptz not null default now(),
   accepted_at         timestamptz,
   ready_at            timestamptz,
+  handed_to_courier_at timestamptz,
   delivered_at        timestamptz,
   updated_at          timestamptz not null default now()
 );
@@ -207,6 +208,7 @@ create table if not exists public.orders (
 alter table public.orders add column if not exists delivery_neighborhood text;
 alter table public.orders add column if not exists delivery_zone_id uuid;
 alter table public.orders add column if not exists delivery_zone_name text;
+alter table public.orders add column if not exists handed_to_courier_at timestamptz;
 
 create index if not exists orders_status_idx on public.orders (status, created_at);
 create index if not exists orders_customer_idx on public.orders (customer_id);

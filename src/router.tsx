@@ -17,7 +17,6 @@ import { DashboardPage } from './apps/admin/pages/DashboardPage'
 import { InventoryPage } from './apps/admin/pages/InventoryPage'
 import { SuppliersPage } from './apps/admin/pages/SuppliersPage'
 import { BreBPage } from './apps/admin/pages/BreBPage'
-import { CashClosurePage } from './apps/admin/pages/CashClosurePage'
 import { DeliveryCoveragePage } from './apps/admin/pages/DeliverySchedulePage'
 import { ShiftChecklistsPage } from './apps/admin/pages/ShiftChecklistsPage'
 import { PromotionsPage } from './apps/admin/pages/PromotionsPage'
@@ -62,7 +61,6 @@ export function AppRouter() {
           <Route path="inventario" element={<InventoryPage />} />
           <Route path="proveedores" element={<SuppliersPage />} />
           <Route path="pagos" element={<BreBPage />} />
-          <Route path="contabilidad" element={<CashClosurePage />} />
           <Route path="checklists" element={<ShiftChecklistsPage />} />
           <Route path="cobertura" element={<DeliveryCoveragePage />} />
         </Route>

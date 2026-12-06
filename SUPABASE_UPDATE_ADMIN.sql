@@ -4,6 +4,9 @@
 --  No borra pedidos ni datos: solo reemplaza dos funciones.
 -- ============================================================================
 
+-- Marca de entrega al domiciliario (no confundir con entregado al cliente).
+alter table public.orders add column if not exists handed_to_courier_at timestamptz;
+
 -- Numeros de orden simples: 01, 02, ... 99, 100, 101...
 create or replace function public.fn_order_before_insert()
 returns trigger language plpgsql security definer set search_path = public, pg_temp

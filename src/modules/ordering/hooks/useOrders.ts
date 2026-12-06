@@ -9,6 +9,21 @@ function sortOrders(orders: Order[]): Order[] {
   )
 }
 
+function bogotaTodayRange(): { start: string; end: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '01'
+  const date = `${get('year')}-${get('month')}-${get('day')}`
+  return {
+    start: new Date(`${date}T00:00:00-05:00`).toISOString(),
+    end: new Date(`${date}T23:59:59.999-05:00`).toISOString(),
+  }
+}
+
 export function useOrders() {
   const demoOrders = useDemoStore((state) => state.orders)
   const demoItems = useDemoStore((state) => state.orderItems)
@@ -93,6 +108,39 @@ export function useOrders() {
     [load],
   )
 
+  const markHandedToCourier = useCallback(
+    async (orderId: string) => {
+      if (!isSupabaseEnabled || !supabase) {
+        useDemoStore.getState().markHandedToCourier(orderId)
+        return
+      }
+
+      const { error: err } = await supabase
+        .from('orders')
+        .update({ handed_to_courier_at: new Date().toISOString() })
+        .eq('id', orderId)
+      if (err) setError(err.message)
+      else await load()
+    },
+    [load],
+  )
+
+  const resetTodayOrders = useCallback(async () => {
+    if (!isSupabaseEnabled || !supabase) {
+      useDemoStore.getState().resetTodayOrders()
+      return
+    }
+
+    const range = bogotaTodayRange()
+    const { error: err } = await supabase
+      .from('orders')
+      .delete()
+      .gte('created_at', range.start)
+      .lte('created_at', range.end)
+    if (err) setError(err.message)
+    else await load()
+  }, [load])
+
   const activeOrders = useMemo(
     () => orders.filter((order) => order.status !== 'delivered' && order.status !== 'cancelled'),
     [orders],
@@ -105,6 +153,8 @@ export function useOrders() {
     error,
     updateStatus,
     updatePaymentStatus,
+    markHandedToCourier,
+    resetTodayOrders,
     refresh: load,
   }
 }

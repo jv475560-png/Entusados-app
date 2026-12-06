@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Send, Wand2 } from 'lucide-react'
 import type { Order, PaymentProvider } from '@/shared/types'
 import { formatCOP } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import { useBreBVerifications } from '../hooks/useBreBVerifications'
 import { Button } from '@/shared/ui/Button'
 import { Field, Input, Select } from '@/shared/ui/Input'
@@ -59,7 +60,8 @@ export function BreBSimulator({ orders }: { orders: Order[] }) {
             <option value="">Sin pedido (solo prueba)</option>
             {activeOrders.slice(0, 20).map((order) => (
               <option key={order.id} value={order.id}>
-                {order.code} · {order.customer_name} · {formatCOP(order.total)}
+                {orderNumberFromCode(order.code)} · {order.customer_name} ·{' '}
+                {formatCOP(order.total)}
               </option>
             ))}
           </Select>

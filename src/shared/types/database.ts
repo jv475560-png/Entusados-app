@@ -169,6 +169,7 @@ export interface Order {
   created_at: string
   accepted_at: string | null
   ready_at: string | null
+  handed_to_courier_at?: string | null
   delivered_at: string | null
   updated_at: string
   items?: OrderItem[]

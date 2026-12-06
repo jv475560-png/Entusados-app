@@ -82,6 +82,8 @@ interface DemoState {
   createOrder: (input: CreateOrderInput) => Order
   updateOrderStatus: (orderId: string, status: OrderStatus) => void
   setOrderPaymentStatus: (orderId: string, status: Order['payment_status']) => void
+  markHandedToCourier: (orderId: string) => void
+  resetTodayOrders: () => void
   adjustStock: (ingredientId: string, delta: number) => void
   setStock: (ingredientId: string, quantity: number) => void
   toggleZone: (zoneId: string) => void
@@ -106,6 +108,7 @@ interface DemoState {
   openCashClosure: (openingCash: number) => CashClosure
   addExpense: (closureId: string, concept: string, amount: number, category?: string) => void
   closeCashClosure: (closureId: string, closingCash: number, notes?: string) => void
+  resetCashClosure: () => void
   sendMessage: (
     orderId: string,
     role: ChatMessage['sender_role'],
@@ -272,6 +275,7 @@ export const useDemoStore = create<DemoState>()(
           created_at: createdAt,
           accepted_at: null,
           ready_at: null,
+          handed_to_courier_at: null,
           delivered_at: null,
           updated_at: createdAt,
         }
@@ -342,6 +346,27 @@ export const useDemoStore = create<DemoState>()(
             order.id === orderId ? { ...order, payment_status: status } : order,
           ),
         })),
+
+      markHandedToCourier: (orderId) =>
+        set((state) => ({
+          orders: state.orders.map((order) =>
+            order.id === orderId
+              ? {
+                  ...order,
+                  handed_to_courier_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                }
+              : order,
+          ),
+        })),
+
+      resetTodayOrders: () =>
+        set({
+          orders: [],
+          orderItems: [],
+          notifications: [],
+          messages: [],
+        }),
 
       adjustStock: (ingredientId, delta) =>
         set((state) => ({
@@ -545,6 +570,15 @@ export const useDemoStore = create<DemoState>()(
                 }
               : c,
           ),
+        })
+      },
+
+      resetCashClosure: () => {
+        const state = get()
+        const active = state.closures.find((closure) => !closure.closed_at)
+        set({
+          closures: active ? state.closures.filter((closure) => closure.id !== active.id) : state.closures,
+          expenses: active ? state.expenses.filter((expense) => expense.cash_closure_id !== active.id) : state.expenses,
         })
       },
 

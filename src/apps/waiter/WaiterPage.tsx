@@ -15,6 +15,7 @@ import { ProductTile } from '@/modules/pos-terminal/components/ProductTile'
 import { CATEGORY_LABELS } from '@/modules/ordering/toppings'
 import { useAuthStore } from '@/shared/services/auth'
 import { cn, formatCOP } from '@/shared/lib/format'
+import { orderNumberFromCode } from '@/shared/lib/orderCode'
 import type { Order } from '@/shared/types'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
@@ -116,7 +117,8 @@ export function WaiterPage() {
                   className="flex shrink-0 items-center gap-2 rounded-lg bg-ink-950/40 px-2 py-1.5"
                 >
                   <span className="text-[11px] font-semibold text-white/80">
-                    {order.code} · {order.channel === 'dine_in' ? 'Mesa' : 'Para llevar'} ·{' '}
+                    {orderNumberFromCode(order.code)} ·{' '}
+                    {order.channel === 'dine_in' ? 'Mesa' : 'Para llevar'} ·{' '}
                     {formatCOP(order.total)}
                   </span>
                   <Button
@@ -307,7 +309,9 @@ export function WaiterPage() {
         {created && (
           <div className="space-y-2 py-3 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-            <p className="font-display text-4xl text-ink-900">{created.code}</p>
+            <p className="font-display text-4xl text-ink-900">
+              {orderNumberFromCode(created.code)}
+            </p>
             <p className="text-sm text-ink-500">
               {created.channel === 'dine_in' ? 'Mesa' : 'Para llevar'} ·{' '}
               {formatCOP(created.total)}
