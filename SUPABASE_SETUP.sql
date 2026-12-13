@@ -332,6 +332,19 @@ create table if not exists public.shift_checklists (
 create index if not exists shift_checklists_created_idx
   on public.shift_checklists (created_at desc, shift_type);
 
+-- Tokens de notificaciones nativas (APK Android)
+create table if not exists public.push_tokens (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  token       text not null,
+  platform    text not null default 'android',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (user_id, token)
+);
+
+create index if not exists push_tokens_user_idx on public.push_tokens (user_id);
+
 -- ============================================================================
 --  3. FUNCIONES DE APOYO (roles)
 -- ============================================================================
@@ -891,6 +904,7 @@ alter table public.payment_notifications enable row level security;
 alter table public.chat_messages         enable row level security;
 alter table public.stock_alerts          enable row level security;
 alter table public.shift_checklists      enable row level security;
+alter table public.push_tokens           enable row level security;
 
 -- profiles
 drop policy if exists profiles_select_self on public.profiles;
@@ -987,6 +1001,11 @@ create policy shift_checklists_staff_insert on public.shift_checklists
 drop policy if exists shift_checklists_admin_delete on public.shift_checklists;
 create policy shift_checklists_admin_delete on public.shift_checklists
   for delete using (public.is_admin());
+
+-- tokens de notificaciones: cada usuario administra los de su dispositivo
+drop policy if exists push_tokens_own on public.push_tokens;
+create policy push_tokens_own on public.push_tokens
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- orders
 drop policy if exists orders_customer_read on public.orders;

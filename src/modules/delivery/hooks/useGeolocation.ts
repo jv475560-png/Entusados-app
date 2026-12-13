@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation'
 import type { GeoPosition, ReverseGeocodeResult } from '@/shared/types'
 import { reverseGeocode } from '@/shared/lib/geocoding'
+
+const BackgroundGeolocation =
+  registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation')
 
 interface UseGeolocationOptions {
   auto?: boolean
@@ -111,7 +116,57 @@ export function useGeolocation({ auto = true, watch = false }: UseGeolocationOpt
   }, [auto, detect])
 
   useEffect(() => {
-    if (!watch || !('geolocation' in navigator)) return
+    if (!watch) return
+
+    if (Capacitor.isNativePlatform()) {
+      let watcherId: string | null = null
+      let cancelled = false
+
+      void BackgroundGeolocation.addWatcher(
+        {
+          backgroundMessage: 'Compartiendo tu ubicación con ENTUSADOS',
+          backgroundTitle: 'ENTUSADOS Domiciliario',
+          requestPermissions: true,
+          stale: false,
+          distanceFilter: 10,
+        },
+        (location, error) => {
+          if (!mountedRef.current) return
+          if (error) {
+            setError(error.message || 'No pudimos seguir tu ubicación.')
+            return
+          }
+          if (!location) return
+          setError(null)
+          setPosition({
+            lat: location.latitude,
+            lng: location.longitude,
+            accuracy: location.accuracy,
+            timestamp: location.time ?? Date.now(),
+          })
+        },
+      )
+        .then((id) => {
+          if (cancelled) void BackgroundGeolocation.removeWatcher({ id })
+          else watcherId = id
+        })
+        .catch((error: unknown) => {
+          if (mountedRef.current) {
+            setError(
+              error instanceof Error
+                ? error.message
+                : 'No pudimos activar el GPS en segundo plano.',
+            )
+          }
+        })
+
+      return () => {
+        cancelled = true
+        if (watcherId) void BackgroundGeolocation.removeWatcher({ id: watcherId })
+      }
+    }
+
+    if (!('geolocation' in navigator)) return
 
     const watchId = navigator.geolocation.watchPosition(
       (geo) => {

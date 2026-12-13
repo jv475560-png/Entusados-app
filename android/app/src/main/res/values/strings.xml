@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ENTUSADOS Staff</string>
+    <string name="title_activity_main">ENTUSADOS Staff</string>
+    <string name="package_name">com.entusados.staff</string>
+    <string name="custom_url_scheme">com.entusados.staff</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Ubicación en segundo plano</string>
+</resources>

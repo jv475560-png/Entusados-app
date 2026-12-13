@@ -12,3 +12,8 @@ certs/
 *.tsbuildinfo
 .vercel
 
+
+# Android / Firebase secrets
+android/app/google-services.json
+*.jks
+*.keystore
