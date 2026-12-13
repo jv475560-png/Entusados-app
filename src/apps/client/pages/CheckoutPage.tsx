@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Loader2,
+  LocateFixed,
   MapPin,
   Search,
   Truck,
@@ -22,6 +23,7 @@ import { Button } from '@/shared/ui/Button'
 import { Field, Input, Textarea } from '@/shared/ui/Input'
 import { Badge } from '@/shared/ui/Badge'
 import { ProductImage } from '@/shared/ui/Brand'
+import { LocationConfirmModal } from '../components/LocationConfirmModal'
 
 const CHECKOUT_KEY = 'entusados-checkout-v1'
 
@@ -87,6 +89,7 @@ export function CheckoutPage() {
     neighborhood: string
   } | null>(null)
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [locationOpen, setLocationOpen] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const addressTouched = useRef(Boolean(saved.current?.address))
   const requestedGeo = useRef(false)
@@ -156,6 +159,22 @@ export function CheckoutPage() {
     })
     setShowSuggestions(false)
     addressTouched.current = true
+  }
+
+  const confirmCurrentLocation = () => {
+    if (!geo.position) return
+    setSelectedPlace({
+      lat: geo.position.lat,
+      lng: geo.position.lng,
+      neighborhood: geo.neighborhood || '',
+    })
+    setAddress(
+      geo.address ||
+        `${geo.position.lat.toFixed(5)}, ${geo.position.lng.toFixed(5)}`,
+    )
+    setShowSuggestions(false)
+    addressTouched.current = true
+    setLocationOpen(false)
   }
 
   const submit = async () => {
@@ -271,7 +290,7 @@ export function CheckoutPage() {
                 1
               </span>
               <h2 className="text-sm font-bold text-ink-900">
-                {fulfillment === 'delivery' ? 'Dirección de entrega' : 'Recogida'}
+                {fulfillment === 'delivery' ? 'Datos de entrega' : 'Recogida'}
               </h2>
             </div>
           </div>
@@ -284,8 +303,6 @@ export function CheckoutPage() {
 
           {fulfillment === 'delivery' ? (
             <div className="mt-3 space-y-3">
-              <DeliveryRouteBanner compact location={effectiveLocation} />
-
               <Field
                 label="Tu número de WhatsApp"
                 hint="El domiciliario lo usará para escribirte si necesita ubicarte."
@@ -299,16 +316,22 @@ export function CheckoutPage() {
                   inputMode="tel"
                 />
               </Field>
-              <p className="rounded-xl bg-ink-50 px-3 py-2 text-[11px] leading-relaxed text-ink-500">
-                Usaremos este número solo para contactarte por este pedido y coordinar la
-                entrega. El comprobante de pago lo envías por WhatsApp.
-              </p>
-
-              <Field
-                label="Busca por dirección o nombre del conjunto"
-                hint="Tu ubicación se comparte con el domiciliario."
-              >
-                <div className="relative">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-ink-700">Dirección</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationOpen(true)
+                      if (!geo.position) void geo.detect()
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-[11px] font-bold text-brand-700 hover:bg-brand-100"
+                  >
+                    <LocateFixed className="h-3.5 w-3.5" />
+                    Usar mi ubicación actual
+                  </button>
+                </div>
+                <div className="relative mt-1.5">
                   <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-400" />
                   <Textarea
                     value={address}
@@ -319,7 +342,7 @@ export function CheckoutPage() {
                       setShowSuggestions(true)
                     }}
                     onFocus={() => setShowSuggestions(true)}
-                    placeholder="Calle 45 # 12-30, conjunto El Ensueño…"
+                    placeholder="Busca por dirección o nombre del conjunto"
                     className="pl-9"
                   />
                   {showSuggestions && address.trim().length >= 4 && (
@@ -349,7 +372,9 @@ export function CheckoutPage() {
                     </div>
                   )}
                 </div>
-              </Field>
+              </div>
+
+              <DeliveryRouteBanner compact location={effectiveLocation} />
 
               <label className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
                 <input
@@ -496,6 +521,16 @@ export function CheckoutPage() {
           <Badge variant="outline">Nequi</Badge>
         </div>
       </aside>
+
+      <LocationConfirmModal
+        open={locationOpen}
+        position={geo.position}
+        address={geo.address}
+        loading={geo.loading}
+        onRefresh={() => void geo.detect()}
+        onClose={() => setLocationOpen(false)}
+        onConfirm={confirmCurrentLocation}
+      />
     </div>
   )
 }

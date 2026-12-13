@@ -4,6 +4,10 @@
 --  No borra pedidos ni datos: solo reemplaza dos funciones.
 -- ============================================================================
 
+-- Precios actualizados de arepas.
+update public.products set price = 4000 where slug = 'arepa-queso';
+update public.products set price = 8500 where slug in ('arepa-pollo', 'arepa-mixta', 'arepa-carne');
+
 -- Marca de entrega al domiciliario (no confundir con entregado al cliente).
 alter table public.orders add column if not exists handed_to_courier_at timestamptz;
 

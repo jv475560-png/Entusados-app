@@ -1181,10 +1181,10 @@ insert into public.products (id, name, slug, description, category, price, image
   ('b0000000-0000-0000-0000-000000000007', 'Jalapeño Crunch',      'jalapeno-crunch',  'Pan, carne tipo smash 1/4 de libra, tocineta crocante, jalapeños, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 17000, '/assets/jalapeno-crunch.jpg?v=2', 10, false),
   ('b0000000-0000-0000-0000-000000000008', 'Hamburguesa Criolla',  'hamburguesa-criolla','Pan, carne tipo smash 1/4 de libra, huevo frito, queso doble crema, lechuga, tomate, cebolla en salsa y un toque de Doritos triturados.', 'hamburguesas', 15000, '/assets/hamburguesa-criolla.jpg?v=2', 10, false),
   ('b0000000-0000-0000-0000-000000000009', 'Espiropapa', 'espiropapa', 'Espiral de papa crocante con salsa.', 'espiropapas', 4000, '/assets/espiropapas.jpg', 7, false),
-  ('b0000000-0000-0000-0000-000000000010', 'Arepa de Queso',       'arepa-queso',      'Arepa asada rellena de queso fundido.', 'arepas', 6000, '/assets/arepa-queso.jpg?v=1', 6, false),
-  ('b0000000-0000-0000-0000-000000000011', 'Arepa de Pollo',       'arepa-pollo',      'Arepa rellena de pollo y queso.', 'arepas', 10000, '/assets/arepa-pollo.jpg?v=1', 7, false),
-  ('b0000000-0000-0000-0000-000000000012', 'Arepa Mixta',          'arepa-mixta',      'Arepa rellena de pollo, carne y queso.', 'arepas', 11000, '/assets/arepa-mixta.jpg?v=1', 8, false),
-  ('b0000000-0000-0000-0000-000000000013', 'Arepa de Carne',       'arepa-carne',      'Arepa rellena de carne artesanal y queso.', 'arepas', 12000, '/assets/arepa-carne.jpg?v=2', 8, false),
+  ('b0000000-0000-0000-0000-000000000010', 'Arepa de Queso',       'arepa-queso',      'Arepa asada rellena de queso fundido.', 'arepas', 4000, '/assets/arepa-queso.jpg?v=1', 6, false),
+  ('b0000000-0000-0000-0000-000000000011', 'Arepa de Pollo',       'arepa-pollo',      'Arepa rellena de pollo y queso.', 'arepas', 8500, '/assets/arepa-pollo.jpg?v=1', 7, false),
+  ('b0000000-0000-0000-0000-000000000012', 'Arepa Mixta',          'arepa-mixta',      'Arepa rellena de pollo, carne y queso.', 'arepas', 8500, '/assets/arepa-mixta.jpg?v=1', 8, false),
+  ('b0000000-0000-0000-0000-000000000013', 'Arepa de Carne',       'arepa-carne',      'Arepa rellena de carne artesanal y queso.', 'arepas', 8500, '/assets/arepa-carne.jpg?v=2', 8, false),
   ('b0000000-0000-0000-0000-000000000014', 'Bebida personal',      'bebida-personal',  'Gaseosa o agua personal.', 'bebidas', 2000, '/assets/bebida-personal.jpg', 1, false)
 on conflict (id) do nothing;
 
