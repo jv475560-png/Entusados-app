@@ -45,8 +45,8 @@ jobs:
       - name: Build web
         run: npm run build
 
-      - name: Sync Capacitor
-        run: npx cap sync android
+      - name: Copy Capacitor
+        run: npx cap copy android
 
       - name: Add Firebase config
         env:
